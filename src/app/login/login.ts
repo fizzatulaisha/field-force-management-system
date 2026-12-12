@@ -1,7 +1,12 @@
-
 import { Component, EventEmitter, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+
+interface SampleAccount {
+  role: string;
+  email: string;
+  password: string;
+}
 
 @Component({
   selector: 'app-login',
@@ -25,7 +30,7 @@ export class Login {
 
   selectedAccount = '';
 
-  sampleAccounts = [
+  sampleAccounts: SampleAccount[] = [
     {
       role: 'Administrator',
       email: 'admin@fieldflow.demo',
@@ -47,8 +52,7 @@ export class Login {
     this.showPassword = !this.showPassword;
   }
 
-  fillAccount(account: any): void {
-
+  fillAccount(account: SampleAccount): void {
     this.email = account.email;
     this.password = account.password;
 
@@ -56,30 +60,29 @@ export class Login {
 
     this.errorMessage = '';
     this.successMessage = '';
-
   }
 
   login(): void {
 
-    this.errorMessage = '';
-    this.successMessage = '';
-
-    if (!this.email || !this.password) {
-
-      this.errorMessage =
-        'Please enter your email and password.';
-
+    if (this.loading) {
       return;
     }
 
-    const emailPattern =
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    this.errorMessage = '';
+    this.successMessage = '';
 
-    if (!emailPattern.test(this.email)) {
+    const normalizedEmail = this.email.trim().toLowerCase();
+    const enteredPassword = this.password;
 
-      this.errorMessage =
-        'Please enter a valid email address.';
+    if (!normalizedEmail || !enteredPassword) {
+      this.errorMessage = 'Please enter your email and password.';
+      return;
+    }
 
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(normalizedEmail)) {
+      this.errorMessage = 'Please enter a valid email address.';
       return;
     }
 
@@ -89,17 +92,14 @@ export class Login {
 
       const account = this.sampleAccounts.find(
         user =>
-          user.email === this.email &&
-          user.password === this.password
+          user.email.toLowerCase() === normalizedEmail &&
+          user.password === enteredPassword
       );
 
       this.loading = false;
 
       if (!account) {
-
-        this.errorMessage =
-          'Invalid email or password.';
-
+        this.errorMessage = 'Invalid email or password.';
         return;
       }
 
