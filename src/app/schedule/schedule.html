@@ -1,0 +1,577 @@
+<main class="content">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <h1 class="page-title">Schedule</h1>
+    <p class="page-subtitle">Who is doing what, and when</p>
+  </div>
+
+  <!-- TOOLBAR -->
+  <section class="schedule-toolbar">
+
+    <div class="toolbar-left">
+
+      <!-- DAY / WEEK TOGGLE -->
+      <div class="view-toggle" role="tablist">
+
+        <button
+          type="button"
+          class="toggle-btn"
+          [class.active]="currentView === 'day'"
+          (click)="setView('day')">
+          Day
+        </button>
+
+        <button
+          type="button"
+          class="toggle-btn"
+          [class.active]="currentView === 'week'"
+          (click)="setView('week')">
+          Week
+        </button>
+
+      </div>
+
+      <!-- DATE NAVIGATION -->
+      <div class="nav-controls">
+
+        <button
+          type="button"
+          class="ctrl-btn"
+          aria-label="Previous"
+          (click)="previousDate()">
+
+          <svg width="15" height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round">
+
+            <polyline points="15 18 9 12 15 6"></polyline>
+
+          </svg>
+
+        </button>
+
+        <button
+          type="button"
+          class="ctrl-btn"
+          (click)="goToToday()">
+          Today
+        </button>
+
+        <button
+          type="button"
+          class="ctrl-btn"
+          aria-label="Next"
+          (click)="nextDate()">
+
+          <svg width="15" height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round">
+
+            <polyline points="9 18 15 12 9 6"></polyline>
+
+          </svg>
+
+        </button>
+
+      </div>
+
+      <!-- CURRENT DATE -->
+      <span class="date-label">
+        {{ currentDateLabel }}
+      </span>
+
+    </div>
+
+    <!-- UNASSIGNED BADGE -->
+    <div
+      class="unassigned-badge"
+      *ngIf="unassignedCount > 0">
+
+      <span class="unassigned-dot"></span>
+
+      <span>
+        {{ unassignedCount }} unassigned
+      </span>
+
+    </div>
+
+  </section>
+
+
+  <!-- SCHEDULE BOARD -->
+  <section class="schedule-card">
+
+    <div class="schedule-scroll">
+
+
+      <!-- ========================= -->
+      <!-- DAY VIEW -->
+      <!-- ========================= -->
+
+      <div
+        class="day-grid"
+        *ngIf="currentView === 'day'">
+
+        <!-- TIME HEADER -->
+        <div class="grid-header">
+
+          <div class="header-cell">
+            STAFF
+          </div>
+
+          <div
+            class="header-cell"
+            *ngFor="let hour of hours">
+
+            {{ formatHour(hour) }}
+
+          </div>
+
+        </div>
+
+
+        <!-- STAFF ROWS -->
+        <div
+          class="schedule-row"
+          *ngFor="let row of staffRows"
+          [class.row-unassigned]="row.isUnassigned">
+
+          <!-- STAFF NAME -->
+          <div class="staff-cell">
+
+            <div class="staff-name">
+              {{ row.name }}
+            </div>
+
+            <div
+              class="staff-sub"
+              *ngIf="row.sub">
+
+              {{ row.sub }}
+
+            </div>
+
+          </div>
+
+
+          <!-- TIMELINE -->
+          <div class="timeline-track">
+
+            <!-- EMPTY HOUR SLOTS -->
+            <div
+              class="hour-slot"
+              *ngFor="let hour of hours"
+
+              [attr.data-staff]="row.key"
+              [attr.data-hour]="hour"
+
+              [title]="'Click to add job at ' + formatHour(hour)"
+
+              (click)="openCreateModal(row.key, hour)"
+
+              (dragover)="$event.preventDefault()"
+
+              (drop)="dropJob(row.key, hour)">
+
+            </div>
+
+
+            <!-- JOB BLOCKS -->
+            <div
+              class="job-block"
+
+              *ngFor="let job of getJobsForStaff(row.key)"
+
+              [class.dimmed]="isJobDimmed(job)"
+
+              draggable="true"
+
+              [style.left.%]="getJobLeft(job.start)"
+
+              [style.width.%]="getJobWidth(job.duration)"
+
+              [title]="job.id + ' · ' + job.title + ' (' + formatTimeRange(job.start, job.duration) + ' · ' + job.status + ')'"
+
+              (click)="$event.stopPropagation(); openEditModal(job)"
+
+              (dragstart)="startDrag(job.id)">
+
+              <div class="job-block-title">
+                {{ job.title }}
+              </div>
+
+              <div class="job-block-meta">
+
+                {{ formatTimeRange(job.start, job.duration) }}
+                ·
+                {{ job.status }}
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- ========================= -->
+      <!-- WEEK VIEW -->
+      <!-- ========================= -->
+
+      <div
+        class="week-grid"
+        *ngIf="currentView === 'week'">
+
+        <!-- WEEK HEADER -->
+        <div class="week-header">
+
+          <div class="header-cell">
+            STAFF
+          </div>
+
+          <div
+            class="header-cell"
+            *ngFor="let date of weekDates">
+
+            {{ formatShortDate(date) }}
+
+          </div>
+
+        </div>
+
+
+        <!-- STAFF ROWS -->
+        <div
+          class="week-row"
+          *ngFor="let row of staffRows"
+          [class.row-unassigned]="row.isUnassigned">
+
+          <!-- STAFF NAME -->
+          <div class="staff-cell">
+
+            <div class="staff-name">
+              {{ row.name }}
+            </div>
+
+            <div
+              class="staff-sub"
+              *ngIf="row.sub">
+
+              {{ row.sub }}
+
+            </div>
+
+          </div>
+
+
+          <!-- WEEK DAY CELLS -->
+          <div
+            class="week-day-cell"
+            *ngFor="let date of weekDates">
+
+
+            <!-- JOB CHIPS -->
+            <div
+              class="week-job-chip"
+
+              *ngFor="let job of getJobsForStaffOnDate(row.key, date)"
+
+              [class.dimmed]="isJobDimmed(job)"
+
+              [title]="job.title"
+
+              (click)="openEditModal(job)">
+
+              <div class="job-block-title">
+                {{ job.title }}
+              </div>
+
+              <div class="job-block-meta">
+
+                {{ formatTimeRange(job.start, job.duration) }}
+                ·
+                {{ job.status }}
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- ========================= -->
+  <!-- STATUS LEGEND -->
+  <!-- ========================= -->
+
+  <section class="legend-bar">
+
+    <button
+      type="button"
+      class="legend-pill pill-created"
+      [class.active-legend]="activeLegendStatus === 'Created'"
+      (click)="toggleStatusFilter('Created')">
+
+      <span class="legend-dot"></span>
+      Created
+
+    </button>
+
+    <button
+      type="button"
+      class="legend-pill pill-assigned"
+      [class.active-legend]="activeLegendStatus === 'Assigned'"
+      (click)="toggleStatusFilter('Assigned')">
+
+      <span class="legend-dot"></span>
+      Assigned
+
+    </button>
+
+    <button
+      type="button"
+      class="legend-pill pill-started"
+      [class.active-legend]="activeLegendStatus === 'Started'"
+      (click)="toggleStatusFilter('Started')">
+
+      <span class="legend-dot"></span>
+      Started
+
+    </button>
+
+    <button
+      type="button"
+      class="legend-pill pill-completed"
+      [class.active-legend]="activeLegendStatus === 'Completed'"
+      (click)="toggleStatusFilter('Completed')">
+
+      <span class="legend-dot"></span>
+      Completed
+
+    </button>
+
+    <button
+      type="button"
+      class="legend-pill pill-failed"
+      [class.active-legend]="activeLegendStatus === 'Failed'"
+      (click)="toggleStatusFilter('Failed')">
+
+      <span class="legend-dot"></span>
+      Failed
+
+    </button>
+
+  </section>
+
+</main>
+
+
+<!-- ========================= -->
+<!-- CREATE / EDIT JOB MODAL -->
+<!-- ========================= -->
+
+<div
+  class="modal-overlay"
+  [class.open]="showJobModal"
+  *ngIf="showJobModal"
+
+  role="dialog"
+  aria-modal="true">
+
+  <div class="modal">
+
+    <!-- MODAL HEADER -->
+    <div class="modal-header">
+
+      <h2 class="modal-title">
+        {{ editingJobId ? modalTitle : 'Schedule new job' }}
+      </h2>
+
+      <button
+        type="button"
+        class="modal-close"
+        (click)="closeJobModal()">
+
+        &times;
+
+      </button>
+
+    </div>
+
+
+    <!-- JOB FORM -->
+    <form (ngSubmit)="saveJob()">
+
+      <div class="form-grid">
+
+
+        <!-- JOB TITLE -->
+        <div class="form-group full">
+
+          <label class="form-label">
+            Job Title
+          </label>
+
+          <input
+            type="text"
+            class="form-control"
+            name="title"
+            [(ngModel)]="formJob.title"
+            placeholder="e.g. HVAC inspection"
+            required />
+
+        </div>
+
+
+        <!-- STAFF -->
+        <div class="form-group">
+
+          <label class="form-label">
+            Staff
+          </label>
+
+          <select
+            class="form-control"
+            name="staff"
+            [(ngModel)]="formJob.staff">
+
+            <option
+              *ngFor="let staff of staffOptions"
+              [value]="staff">
+
+              {{ staff }}
+
+            </option>
+
+          </select>
+
+        </div>
+
+
+        <!-- STATUS -->
+        <div class="form-group">
+
+          <label class="form-label">
+            Status
+          </label>
+
+          <select
+            class="form-control"
+            name="status"
+            [(ngModel)]="formJob.status">
+
+            <option
+              *ngFor="let status of statusOptions"
+              [value]="status">
+
+              {{ status }}
+
+            </option>
+
+          </select>
+
+        </div>
+
+
+        <!-- START HOUR -->
+        <div class="form-group">
+
+          <label class="form-label">
+            Start Hour
+          </label>
+
+          <select
+            class="form-control"
+            name="start"
+            [(ngModel)]="formJob.start">
+
+            <option
+              *ngFor="let hour of hours"
+              [ngValue]="hour">
+
+              {{ formatHour(hour) }}
+
+            </option>
+
+          </select>
+
+        </div>
+
+
+        <!-- DURATION -->
+        <div class="form-group">
+
+          <label class="form-label">
+            Duration
+          </label>
+
+          <select
+            class="form-control"
+            name="duration"
+            [(ngModel)]="formJob.duration">
+
+            <option [ngValue]="1">
+              1 hour
+            </option>
+
+            <option [ngValue]="2">
+              2 hours
+            </option>
+
+            <option [ngValue]="3">
+              3 hours
+            </option>
+
+          </select>
+
+        </div>
+
+      </div>
+
+
+      <!-- MODAL ACTIONS -->
+      <div class="modal-actions">
+
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="closeJobModal()">
+
+          Cancel
+
+        </button>
+
+        <button
+          type="submit"
+          class="btn-primary">
+
+          Save changes
+
+        </button>
+
+      </div>
+
+    </form>
+
+  </div>
+
+</div>

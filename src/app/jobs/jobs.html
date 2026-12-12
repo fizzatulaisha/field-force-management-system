@@ -1,0 +1,377 @@
+<section class="jobs-page">
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <div class="eyebrow">OPERATIONS / JOB MANAGEMENT</div>
+      <h1>Jobs</h1>
+      <p class="page-description">Create, assign and track field jobs.</p>
+    </div>
+
+    <button class="primary-button" (click)="openCreateModal()">
+      + Create job
+    </button>
+  </div>
+
+  <!-- Jobs Summary -->
+  <div class="jobs-summary">
+    <div>
+      <span class="summary-number">{{ jobs.length }}</span>
+      <span class="summary-label">Total jobs</span>
+    </div>
+    <div>
+      <span class="summary-number">
+        {{ filteredJobs.length }}
+      </span>
+      <span class="summary-label">Showing results</span>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-card">
+
+    <div class="search-box">
+      <span>⌕</span>
+      <input
+        type="text"
+        placeholder="Search jobs, customers, sites..."
+        [(ngModel)]="searchText">
+    </div>
+
+    <select [(ngModel)]="scopeFilter">
+      <option value="all">All jobs</option>
+      <option value="unassigned">Unassigned</option>
+      <option value="assigned">Assigned</option>
+      <option value="today">Today</option>
+    </select>
+
+    <select [(ngModel)]="statusFilter">
+      <option value="all">All statuses</option>
+      <option value="Created">Created</option>
+      <option value="Assigned">Assigned</option>
+      <option value="Started">Started</option>
+      <option value="Completed">Completed</option>
+      <option value="Failed">Failed</option>
+    </select>
+
+    <select [(ngModel)]="priorityFilter">
+      <option value="all">All priorities</option>
+      <option value="Low">Low</option>
+      <option value="Normal">Normal</option>
+      <option value="High">High</option>
+      <option value="Urgent">Urgent</option>
+    </select>
+
+    <select [(ngModel)]="staffFilter">
+      <option value="all">All staff</option>
+      <option *ngFor="let staff of staffMembers" [value]="staff">
+        {{ staff }}
+      </option>
+    </select>
+
+    <input type="date" [(ngModel)]="dateFilter">
+
+    <button class="clear-button" (click)="clearFilters()">
+      Clear filters
+    </button>
+
+  </div>
+
+  <!-- Table -->
+  <div class="jobs-table-card">
+
+    <div class="table-header">
+      <div>
+        <h2>All jobs</h2>
+        <p>{{ filteredJobs.length }} of {{ jobs.length }} jobs shown</p>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>JOB</th>
+            <th>TITLE</th>
+            <th>CUSTOMER / SITE</th>
+            <th>STAFF</th>
+            <th>DATE</th>
+            <th>TIME WINDOW</th>
+            <th>PRIORITY</th>
+            <th>STATUS</th>
+            <th>ACTIONS</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          <tr *ngFor="let job of filteredJobs">
+
+            <td class="job-id">{{ job.id }}</td>
+
+            <td class="job-title">{{ job.title }}</td>
+
+            <td>
+              <div class="customer-name">{{ job.customer }}</div>
+              <div class="site-name">{{ job.site }}</div>
+            </td>
+
+            <td>
+              <span [class.unassigned]="job.staff === 'Unassigned'">
+                {{ job.staff }}
+              </span>
+            </td>
+
+            <td>{{ formatDisplayDate(job.isoDate) }}</td>
+
+            <td>{{ job.time }}</td>
+
+            <td>
+              <span class="priority-badge"
+                [ngClass]="getPriorityDotClass(job.priority)">
+                {{ job.priority }}
+              </span>
+            </td>
+
+            <td>
+              <span class="status-badge"
+                [ngClass]="getStatusClass(job.status)">
+                {{ job.status }}
+              </span>
+            </td>
+
+            <td>
+              <div class="action-buttons">
+
+                <button title="View job" (click)="openViewModal(job)">
+                  View
+                </button>
+
+                <button title="Edit job" (click)="openEditModal(job)">
+                  Edit
+                </button>
+
+                <button title="Assign staff" (click)="openAssignModal(job)">
+                  {{ job.staff === 'Unassigned' ? 'Assign' : 'Reassign' }}
+                </button>
+
+              </div>
+            </td>
+
+          </tr>
+
+          <tr *ngIf="filteredJobs.length === 0">
+            <td colspan="9" class="empty-state">
+              <div class="empty-icon">⌕</div>
+              <h3>No jobs found</h3>
+              <p>Try changing your search or filters.</p>
+              <button class="clear-button" (click)="clearFilters()">
+                Clear filters
+              </button>
+            </td>
+          </tr>
+
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+</section>
+
+<!-- CREATE / EDIT MODAL -->
+<div class="modal-overlay" *ngIf="showJobModal">
+
+  <div class="modal-card">
+
+    <div class="modal-header">
+      <div>
+        <h2>{{ editingJobId ? 'Edit job' : 'Create new job' }}</h2>
+        <p>Enter the job details below.</p>
+      </div>
+
+      <button class="close-button" (click)="closeJobModal()">×</button>
+    </div>
+
+    <form (ngSubmit)="saveJob()">
+
+      <div class="form-group">
+        <label>Job title *</label>
+        <input
+          type="text"
+          name="title"
+          [(ngModel)]="newJob.title"
+          placeholder="e.g. HVAC inspection"
+          required>
+      </div>
+
+      <div class="form-group">
+        <label>Customer *</label>
+        <input
+          type="text"
+          name="customer"
+          [(ngModel)]="newJob.customer"
+          placeholder="Customer name"
+          required>
+      </div>
+
+      <div class="form-group">
+        <label>Site address *</label>
+        <input
+          type="text"
+          name="site"
+          [(ngModel)]="newJob.site"
+          placeholder="Enter site address"
+          required>
+      </div>
+
+      <div class="form-row">
+
+        <div class="form-group">
+          <label>Assigned staff</label>
+          <select name="staff" [(ngModel)]="newJob.staff">
+            <option *ngFor="let staff of staffMembers" [value]="staff">
+              {{ staff }}
+            </option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Priority</label>
+          <select name="priority" [(ngModel)]="newJob.priority">
+            <option>Low</option>
+            <option>Normal</option>
+            <option>High</option>
+            <option>Urgent</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div class="form-row">
+
+        <div class="form-group">
+          <label>Job date *</label>
+          <input
+            type="date"
+            name="isoDate"
+            [(ngModel)]="newJob.isoDate"
+            required>
+        </div>
+
+        <div class="form-group">
+          <label>Time window *</label>
+          <input
+            type="text"
+            name="time"
+            [(ngModel)]="newJob.time"
+            placeholder="09:00–11:00"
+            required>
+        </div>
+
+      </div>
+
+      <div class="form-group" *ngIf="editingJobId">
+        <label>Status</label>
+        <select name="status" [(ngModel)]="newJob.status">
+          <option>Created</option>
+          <option>Assigned</option>
+          <option>Started</option>
+          <option>Completed</option>
+          <option>Failed</option>
+        </select>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="secondary-button"
+          (click)="closeJobModal()">
+          Cancel
+        </button>
+
+        <button type="submit" class="primary-button">
+          {{ editingJobId ? 'Save changes' : 'Create job' }}
+        </button>
+      </div>
+
+    </form>
+
+  </div>
+</div>
+
+<!-- VIEW JOB MODAL -->
+<div class="modal-overlay" *ngIf="showViewModal && selectedJob">
+
+  <div class="modal-card">
+
+    <div class="modal-header">
+      <div>
+        <h2>Job details</h2>
+        <p>{{ selectedJob.id }}</p>
+      </div>
+
+      <button class="close-button"
+        (click)="showViewModal = false">×</button>
+    </div>
+
+    <div class="detail-list">
+
+      <div><span>Title</span><strong>{{ selectedJob.title }}</strong></div>
+      <div><span>Customer</span><strong>{{ selectedJob.customer }}</strong></div>
+      <div><span>Site</span><strong>{{ selectedJob.site }}</strong></div>
+      <div><span>Assigned staff</span><strong>{{ selectedJob.staff }}</strong></div>
+      <div><span>Date</span><strong>{{ formatDisplayDate(selectedJob.isoDate) }}</strong></div>
+      <div><span>Time</span><strong>{{ selectedJob.time }}</strong></div>
+      <div><span>Priority</span><strong>{{ selectedJob.priority }}</strong></div>
+      <div><span>Status</span><strong>{{ selectedJob.status }}</strong></div>
+
+    </div>
+
+    <div class="modal-footer">
+      <button class="secondary-button"
+        (click)="showViewModal = false">
+        Close
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ASSIGN STAFF MODAL -->
+<div class="modal-overlay" *ngIf="showAssignModal && selectedJob">
+
+  <div class="modal-card">
+
+    <div class="modal-header">
+      <div>
+        <h2>Assign staff</h2>
+        <p>{{ selectedJob.title }} · {{ selectedJob.id }}</p>
+      </div>
+
+      <button class="close-button"
+        (click)="showAssignModal = false">×</button>
+    </div>
+
+    <div class="form-group">
+      <label>Select field staff</label>
+
+      <select #staffSelect [value]="selectedJob.staff">
+        <option *ngFor="let staff of staffMembers" [value]="staff">
+          {{ staff }}
+        </option>
+      </select>
+    </div>
+
+    <div class="modal-footer">
+      <button class="secondary-button"
+        (click)="showAssignModal = false">
+        Cancel
+      </button>
+
+      <button class="primary-button"
+        (click)="confirmAssignment(staffSelect.value)">
+        Save assignment
+      </button>
+    </div>
+
+  </div>
+</div>

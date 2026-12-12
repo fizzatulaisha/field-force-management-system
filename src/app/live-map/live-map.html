@@ -1,0 +1,313 @@
+<main class="content">
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <h1 class="page-title">Live Map</h1>
+    <p class="page-subtitle">Staff positions and site locations</p>
+  </div>
+
+  <!-- Simulated Locations Notice -->
+  <section class="notice-card">
+    <svg class="notice-icon" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="1.9"
+      stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+    </svg>
+
+    <div>
+      <div class="notice-title">Simulated locations</div>
+      <p class="notice-text">
+        Positions shown here are sample coordinates for demonstration.
+        They are not real GPS data.
+      </p>
+    </div>
+  </section>
+
+  <!-- Map and Right Panels -->
+  <section class="map-layout">
+
+    <!-- Map Card -->
+    <div class="map-card">
+
+      <div class="map-viewport" (click)="clearSelection()">
+
+        <!-- Vector Road and River Background -->
+        <svg class="map-svg" viewBox="0 0 760 490"
+          preserveAspectRatio="none" aria-hidden="true">
+
+          <rect width="760" height="490" fill="#e9ede3"></rect>
+
+          <!-- River -->
+          <path
+            d="M -10 342 C 130 302, 275 344, 415 358 C 545 370, 650 324, 770 264"
+            fill="none"
+            stroke="#c7dfee"
+            stroke-width="26"
+            stroke-linecap="round">
+          </path>
+
+          <!-- Horizontal Roads -->
+          <line x1="-10" y1="98" x2="770" y2="62"
+            stroke="#ffffff" stroke-width="8.5"></line>
+
+          <line x1="-10" y1="208" x2="770" y2="225"
+            stroke="#ffffff" stroke-width="8.5"></line>
+
+          <line x1="-10" y1="335" x2="770" y2="296"
+            stroke="#ffffff" stroke-width="8.5"></line>
+
+          <line x1="-10" y1="432" x2="770" y2="452"
+            stroke="#ffffff" stroke-width="8.5"></line>
+
+          <!-- Vertical Roads -->
+          <line x1="92" y1="-10" x2="142" y2="500"
+            stroke="#ffffff" stroke-width="8.5"></line>
+
+          <line x1="252" y1="-10" x2="232" y2="500"
+            stroke="#ffffff" stroke-width="8.5"></line>
+
+          <line x1="422" y1="-10" x2="468" y2="500"
+            stroke="#ffffff" stroke-width="8.5"></line>
+
+          <line x1="594" y1="-10" x2="572" y2="500"
+            stroke="#ffffff" stroke-width="8.5"></line>
+
+          <line x1="698" y1="-10" x2="754" y2="500"
+            stroke="#ffffff" stroke-width="8.5"></line>
+
+        </svg>
+
+        <!-- Interactive Markers -->
+        <div class="markers-layer">
+
+          <!-- Staff Markers -->
+          <button
+            *ngFor="let staff of onDutyStaff"
+            type="button"
+            class="staff-marker"
+            [class.selected]="isSelected('staff', staff.id)"
+            [style.left.%]="staff.x!"
+            [style.top.%]="staff.y!"
+            [attr.title]="staff.name + ' (On duty)'"
+            (click)="selectStaff(staff.id); $event.stopPropagation()">
+
+            <span class="staff-dot">
+              {{ staff.initials }}
+            </span>
+
+            <span class="staff-label">
+              {{ staff.shortName }}
+            </span>
+
+          </button>
+
+          <!-- Site Markers -->
+          <button
+            *ngFor="let site of sites"
+            type="button"
+            class="site-marker"
+            [class.selected]="isSelected('site', site.id)"
+            [style.left.%]="site.x"
+            [style.top.%]="site.y"
+            [attr.title]="site.name"
+            (click)="selectSite(site.id); $event.stopPropagation()">
+
+            <svg viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2.1"
+              stroke-linecap="round" stroke-linejoin="round">
+
+              <path d="M3 10.5L12 3l9 7.5"></path>
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+              <path d="M9 21v-6h6v6"></path>
+
+            </svg>
+
+          </button>
+
+        </div>
+      </div>
+
+      <!-- Map Legend -->
+      <div class="map-legend">
+
+        <span class="legend-item">
+          <span class="legend-staff-dot"></span>
+          Field staff (on duty)
+        </span>
+
+        <span class="legend-item">
+          <span class="legend-site-box"></span>
+          Site
+        </span>
+
+        <span>
+          Simulated map. Sample coordinates only.
+        </span>
+
+      </div>
+
+    </div>
+
+    <!-- Right Side Panels -->
+    <div class="side-stack">
+
+      <!-- Selection Details -->
+      <div class="panel-card" id="detailsCard">
+
+        <!-- Default Message -->
+        <p
+          class="details-empty"
+          *ngIf="!selected">
+          Select a staff member or site marker to see details.
+        </p>
+
+        <!-- Selected Staff Details -->
+        <ng-container *ngIf="selectedStaff as staff">
+
+          <div class="detail-header">
+
+            <div>
+              <span
+                class="detail-badge"
+                [ngClass]="staff.onDuty ? 'badge-staff' : 'badge-off'">
+
+                {{ staff.onDuty ? 'On duty' : 'Off duty' }}
+
+              </span>
+
+              <div class="detail-name">
+                {{ staff.name }}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="detail-close"
+              aria-label="Close details"
+              (click)="clearSelection()">
+              &times;
+            </button>
+
+          </div>
+
+          <div class="detail-rows">
+
+            <div class="detail-row">
+              <span class="detail-key">Current job</span>
+              <span class="detail-val">{{ staff.currentJob }}</span>
+            </div>
+
+            <div class="detail-row">
+              <span class="detail-key">Nearest site</span>
+              <span class="detail-val">{{ staff.siteName }}</span>
+            </div>
+
+            <div class="detail-row">
+              <span class="detail-key">Coordinates</span>
+              <span class="detail-val">{{ staff.coords }}</span>
+            </div>
+
+            <div class="detail-row">
+              <span class="detail-key">Updated</span>
+              <span class="detail-val">{{ staff.lastUpdated }}</span>
+            </div>
+
+          </div>
+
+        </ng-container>
+
+        <!-- Selected Site Details -->
+        <ng-container *ngIf="selectedSite as site">
+
+          <div class="detail-header">
+
+            <div>
+              <span class="detail-badge badge-site">
+                Site location
+              </span>
+
+              <div class="detail-name">
+                {{ site.name }}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="detail-close"
+              aria-label="Close details"
+              (click)="clearSelection()">
+              &times;
+            </button>
+
+          </div>
+
+          <div class="detail-rows">
+
+            <div class="detail-row">
+              <span class="detail-key">Customer</span>
+              <span class="detail-val">{{ site.customer }}</span>
+            </div>
+
+            <div class="detail-row">
+              <span class="detail-key">Address</span>
+              <span class="detail-val">{{ site.address }}</span>
+            </div>
+
+            <div class="detail-row">
+              <span class="detail-key">Activity</span>
+              <span class="detail-val">{{ site.activeJobs }}</span>
+            </div>
+
+            <div class="detail-row">
+              <span class="detail-key">Coordinates</span>
+              <span class="detail-val">{{ site.coords }}</span>
+            </div>
+
+          </div>
+
+        </ng-container>
+
+      </div>
+
+      <!-- Staff Status Card -->
+      <div class="panel-card">
+
+        <h2 class="panel-title">Staff status</h2>
+
+        <ul class="staff-list">
+
+          <li
+            *ngFor="let staff of staffList"
+            class="staff-item"
+            [class.active-row]="isSelected('staff', staff.id)"
+            (click)="selectStaff(staff.id)">
+
+            <span class="staff-row-name">
+              {{ staff.name }}
+            </span>
+
+            <span
+              *ngIf="staff.onDuty"
+              class="status-on">
+              On duty
+            </span>
+
+            <span
+              *ngIf="!staff.onDuty"
+              class="status-off">
+              Off duty, not sharing location
+            </span>
+
+          </li>
+
+        </ul>
+
+      </div>
+
+    </div>
+
+  </section>
+
+</main>

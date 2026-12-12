@@ -1,0 +1,306 @@
+
+<main class="content">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Sites</h1>
+      <p class="page-subtitle">{{ sitesCountText }}</p>
+    </div>
+
+    <button
+      type="button"
+      class="btn-primary"
+      (click)="openAddSiteModal()">
+      <span>+</span>
+      Add site
+    </button>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"></circle>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+
+    <input
+      type="text"
+      class="search-input"
+      placeholder="Search by address or customer"
+      [(ngModel)]="searchText">
+  </div>
+
+  <!-- SITES TABLE -->
+  <section class="table-card">
+    <div class="table-scroll">
+
+      <table>
+        <thead>
+          <tr>
+            <th>ADDRESS</th>
+            <th>CUSTOMER</th>
+            <th>LATITUDE</th>
+            <th>LONGITUDE</th>
+            <th>ACTIONS</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          <tr *ngFor="let site of filteredSites">
+
+            <td class="site-address">
+              {{ site.address }}
+            </td>
+
+            <td>{{ site.customer }}</td>
+
+            <td class="coord-cell">{{ site.lat }}</td>
+
+            <td class="coord-cell">{{ site.lng }}</td>
+
+            <td>
+              <div class="actions-group">
+
+                <button
+                  type="button"
+                  class="btn-action"
+                  (click)="openViewSiteModal(site)">
+                  View
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-action"
+                  (click)="openEditSiteModal(site)">
+                  Edit
+                </button>
+
+              </div>
+            </td>
+
+          </tr>
+
+          <!-- EMPTY STATE -->
+          <tr *ngIf="filteredSites.length === 0">
+            <td colspan="5" class="empty-state">
+              No sites match "{{ searchText }}".
+            </td>
+          </tr>
+
+        </tbody>
+      </table>
+
+    </div>
+  </section>
+
+</main>
+
+
+<!-- ADD / EDIT SITE MODAL -->
+<div
+  class="modal-overlay"
+  *ngIf="showSiteFormModal"
+  (click)="closeOnOverlay($event, 'form')">
+
+  <div class="modal">
+
+    <div class="modal-header">
+      <h2 class="modal-title">
+        {{ editingSiteId ? 'Edit ' + editingSiteId : 'Add site' }}
+      </h2>
+
+      <button
+        type="button"
+        class="modal-close"
+        (click)="closeSiteFormModal()">
+        &times;
+      </button>
+    </div>
+
+    <form (ngSubmit)="saveSite()" novalidate>
+
+      <div class="form-grid">
+
+        <!-- ADDRESS -->
+        <div class="form-group full">
+          <label class="form-label">Site Address</label>
+
+          <input
+            type="text"
+            class="form-control"
+            name="address"
+            [(ngModel)]="newSite.address"
+            placeholder="e.g. 14 Canal Road, Westbridge Tower">
+
+          <p class="field-error" *ngIf="fieldErrors['address']">
+            {{ fieldErrors['address'] }}
+          </p>
+        </div>
+
+        <!-- CUSTOMER -->
+        <div class="form-group full">
+          <label class="form-label">Customer</label>
+
+          <select
+            class="form-control"
+            name="customer"
+            [(ngModel)]="newSite.customer">
+
+            <option
+              *ngFor="let customer of customers"
+              [value]="customer">
+              {{ customer }}
+            </option>
+
+          </select>
+
+          <p class="field-error" *ngIf="fieldErrors['customer']">
+            {{ fieldErrors['customer'] }}
+          </p>
+        </div>
+
+        <!-- LATITUDE -->
+        <div class="form-group">
+          <label class="form-label">Latitude</label>
+
+          <input
+            type="number"
+            step="0.0001"
+            class="form-control"
+            name="lat"
+            [(ngModel)]="newSite.lat"
+            placeholder="31.5262">
+
+          <p class="field-error" *ngIf="fieldErrors['lat']">
+            {{ fieldErrors['lat'] }}
+          </p>
+        </div>
+
+        <!-- LONGITUDE -->
+        <div class="form-group">
+          <label class="form-label">Longitude</label>
+
+          <input
+            type="number"
+            step="0.0001"
+            class="form-control"
+            name="lng"
+            [(ngModel)]="newSite.lng"
+            placeholder="74.3481">
+
+          <p class="field-error" *ngIf="fieldErrors['lng']">
+            {{ fieldErrors['lng'] }}
+          </p>
+        </div>
+
+        <!-- NOTES -->
+        <div class="form-group full">
+          <label class="form-label">Access Notes (optional)</label>
+
+          <input
+            type="text"
+            class="form-control"
+            name="notes"
+            [(ngModel)]="newSite.notes"
+            placeholder="e.g. Sign in at security desk">
+        </div>
+
+      </div>
+
+      <!-- BUTTONS -->
+      <div class="modal-actions">
+
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="closeSiteFormModal()">
+          Cancel
+        </button>
+
+        <button type="submit" class="btn-primary">
+          Save site
+        </button>
+
+      </div>
+
+    </form>
+
+  </div>
+</div>
+
+
+<!-- VIEW SITE MODAL -->
+<div
+  class="modal-overlay"
+  *ngIf="showViewSiteModal && selectedSite"
+  (click)="closeOnOverlay($event, 'view')">
+
+  <div class="modal">
+
+    <div class="modal-header">
+      <h2 class="modal-title">
+        {{ selectedSite.address }}
+      </h2>
+
+      <button
+        type="button"
+        class="modal-close"
+        (click)="closeViewSiteModal()">
+        &times;
+      </button>
+    </div>
+
+    <div class="detail-list">
+
+      <div class="detail-row">
+        <span class="detail-key">Site ID</span>
+        <span class="detail-val">{{ selectedSite.id }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Customer</span>
+        <span class="detail-val">{{ selectedSite.customer }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Latitude</span>
+        <span class="detail-val">{{ selectedSite.lat }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Longitude</span>
+        <span class="detail-val">{{ selectedSite.lng }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Access Notes</span>
+        <span class="detail-val">{{ selectedSite.notes }}</span>
+      </div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <a
+        [href]="'https://www.google.com/maps?q=' + selectedSite.lat + ',' + selectedSite.lng"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="map-link-btn">
+        Open Map
+      </a>
+
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="closeViewSiteModal()">
+        Close
+      </button>
+
+    </div>
+
+  </div>
+</div>

@@ -1,0 +1,14 @@
+
+<app-login
+  *ngIf="!isLoggedIn"
+  (loginSuccess)="onLoginSuccess()">
+</app-login>
+
+<app-field-app
+  *ngIf="isLoggedIn && isFieldStaff"
+  (logout)="onLogout()">
+</app-field-app>
+
+<app-dashboard
+  *ngIf="isLoggedIn && !isFieldStaff">
+</app-dashboard>

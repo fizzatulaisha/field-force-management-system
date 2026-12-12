@@ -1,0 +1,372 @@
+<main class="content">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Staff</h1>
+      <p class="page-subtitle">Manage field staff accounts</p>
+    </div>
+
+    <button class="btn-primary" (click)="openAddStaffModal()">
+      <span>+</span>
+      Add staff
+    </button>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="search-wrap">
+    <span class="search-icon">⌕</span>
+
+    <input
+      type="text"
+      class="search-input"
+      placeholder="Search by name, email or number"
+      [(ngModel)]="searchText"
+    />
+  </div>
+
+  <!-- STAFF TABLE -->
+  <div class="table-card">
+
+    <div class="table-scroll">
+
+      <table>
+
+        <thead>
+          <tr>
+            <th>NAME</th>
+            <th>EMAIL</th>
+            <th>CONTACT NUMBER</th>
+            <th>STATUS</th>
+            <th>ACTIONS</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          <tr *ngFor="let member of filteredStaff">
+
+            <!-- NAME -->
+            <td>
+              <div class="staff-name">
+                <div class="staff-avatar">
+                  {{ member.name.charAt(0) }}
+                </div>
+
+                <div>
+                  <div class="staff-full-name">
+                    {{ member.name }}
+                  </div>
+
+                  <div class="staff-id">
+                    {{ member.id }}
+                  </div>
+                </div>
+              </div>
+            </td>
+
+            <!-- EMAIL -->
+            <td>{{ member.email }}</td>
+
+            <!-- PHONE -->
+            <td>{{ member.phone }}</td>
+
+            <!-- STATUS -->
+            <td>
+              <span
+                class="status-pill"
+                [ngClass]="member.status === 'Active' ? 'status-active' : 'status-inactive'"
+              >
+                <span class="status-dot"></span>
+                {{ member.status }}
+              </span>
+            </td>
+
+            <!-- ACTIONS -->
+            <td>
+              <div class="actions-group">
+
+                <button
+                  class="btn-action"
+                  (click)="openViewStaffModal(member)"
+                >
+                  View
+                </button>
+
+                <button
+                  class="btn-action"
+                  (click)="openEditStaffModal(member)"
+                >
+                  Edit
+                </button>
+
+                <button
+                  class="btn-action"
+                  [class.danger-action]="member.status === 'Active'"
+                  (click)="toggleStaffStatus(member)"
+                >
+                  {{ member.status === 'Active' ? 'Deactivate' : 'Activate' }}
+                </button>
+
+              </div>
+            </td>
+
+          </tr>
+
+          <!-- EMPTY STATE -->
+          <tr *ngIf="filteredStaff.length === 0">
+            <td colspan="5">
+              <div class="empty-state">
+                <div class="empty-icon">⌕</div>
+                <h3>No staff found</h3>
+                <p>Try searching with another name, email or number.</p>
+              </div>
+            </td>
+          </tr>
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+  </div>
+
+</main>
+
+
+<!-- ADD / EDIT STAFF MODAL -->
+<div
+  class="modal-overlay"
+  *ngIf="showStaffFormModal"
+  (click)="closeOnOverlay($event, 'form')"
+>
+
+  <div class="modal">
+
+    <div class="modal-header">
+
+      <div>
+        <h2 class="modal-title">
+          {{ editingStaffId ? 'Edit staff member' : 'Add staff member' }}
+        </h2>
+
+        <p class="modal-subtitle">
+          {{ editingStaffId ? 'Update staff account details.' : 'Create a new field staff account.' }}
+        </p>
+      </div>
+
+      <button
+        class="modal-close"
+        type="button"
+        (click)="closeStaffFormModal()"
+      >
+        ×
+      </button>
+
+    </div>
+
+
+    <form (ngSubmit)="saveStaff()">
+
+      <!-- FULL NAME -->
+      <div class="form-group">
+
+        <label class="form-label">Full name</label>
+
+        <input
+          type="text"
+          class="form-control"
+          name="staffName"
+          [(ngModel)]="newStaff.name"
+          placeholder="Enter full name"
+          required
+        />
+
+      </div>
+
+
+      <!-- EMAIL -->
+      <div class="form-group">
+
+        <label class="form-label">Email address</label>
+
+        <input
+          type="email"
+          class="form-control"
+          name="staffEmail"
+          [(ngModel)]="newStaff.email"
+          placeholder="name@example.com"
+          required
+        />
+
+      </div>
+
+
+      <!-- PHONE -->
+      <div class="form-group">
+
+        <label class="form-label">Contact number</label>
+
+        <input
+          type="tel"
+          class="form-control"
+          name="staffPhone"
+          [(ngModel)]="newStaff.phone"
+          placeholder="Enter contact number"
+          required
+        />
+
+      </div>
+
+
+      <!-- STATUS -->
+      <div class="form-group" *ngIf="editingStaffId">
+
+        <label class="form-label">Account status</label>
+
+        <select
+          class="form-control"
+          name="staffStatus"
+          [(ngModel)]="newStaff.status"
+        >
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+
+      </div>
+
+
+      <!-- MODAL ACTIONS -->
+      <div class="modal-actions">
+
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="closeStaffFormModal()"
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          class="btn-primary"
+        >
+          {{ editingStaffId ? 'Save changes' : 'Add staff' }}
+        </button>
+
+      </div>
+
+    </form>
+
+  </div>
+
+</div>
+
+
+<!-- VIEW STAFF MODAL -->
+<div
+  class="modal-overlay"
+  *ngIf="showViewStaffModal && selectedStaff"
+  (click)="closeOnOverlay($event, 'view')"
+>
+
+  <div class="modal">
+
+    <div class="modal-header">
+
+      <div>
+        <h2 class="modal-title">Staff details</h2>
+        <p class="modal-subtitle">Staff account information</p>
+      </div>
+
+      <button
+        class="modal-close"
+        type="button"
+        (click)="closeViewStaffModal()"
+      >
+        ×
+      </button>
+
+    </div>
+
+
+    <div class="staff-profile">
+
+      <div class="profile-avatar">
+        {{ selectedStaff.name.charAt(0) }}
+      </div>
+
+      <h3>{{ selectedStaff.name }}</h3>
+
+      <p>{{ selectedStaff.role }}</p>
+
+    </div>
+
+
+    <div class="detail-list">
+
+      <div class="detail-row">
+        <span class="detail-key">Staff ID</span>
+        <span class="detail-val">{{ selectedStaff.id }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Role</span>
+        <span class="detail-val">{{ selectedStaff.role }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Email</span>
+        <span class="detail-val">{{ selectedStaff.email }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Contact number</span>
+        <span class="detail-val">{{ selectedStaff.phone }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Account status</span>
+
+        <span
+          class="status-pill"
+          [ngClass]="selectedStaff.status === 'Active' ? 'status-active' : 'status-inactive'"
+        >
+          <span class="status-dot"></span>
+          {{ selectedStaff.status }}
+        </span>
+
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Assigned jobs</span>
+        <span class="detail-val">{{ selectedStaff.assignedJobs }}</span>
+      </div>
+
+    </div>
+
+
+    <div class="modal-actions">
+
+      <button
+        class="btn-secondary"
+        type="button"
+        (click)="closeViewStaffModal()"
+      >
+        Close
+      </button>
+
+      <button
+        class="btn-primary"
+        type="button"
+        (click)="closeViewStaffModal(); openEditStaffModal(selectedStaff!)"
+      >
+        Edit staff
+      </button>
+
+    </div>
+
+  </div>
+
+</div>

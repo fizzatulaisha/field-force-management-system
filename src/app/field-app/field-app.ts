@@ -1,0 +1,378 @@
+import {
+  Component,
+  ElementRef,
+  ViewChild,
+  Output,
+  EventEmitter
+} from '@angular/core';
+
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+
+interface FieldJob {
+  id: string;
+  title: string;
+  customer: string;
+  address: string;
+  contact: string;
+  phone: string;
+  description: string;
+  date: string;
+  time: string;
+  priority: string;
+  status: 'Assigned' | 'Started' | 'Completed' | 'Failed';
+  failureReason?: string;
+}
+
+@Component({
+  selector: 'app-field-app',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './field-app.html',
+  styleUrl: './field-app.css'
+})
+export class FieldApp {
+
+  // LOGOUT EVENT
+  @Output() logout = new EventEmitter<void>();
+
+  @ViewChild('signatureCanvas')
+  signatureCanvas!: ElementRef<HTMLCanvasElement>;
+
+  staffName = 'Maya Reed';
+  staffRole = 'Field Technician';
+
+  isOnDuty = false;
+
+  jobs: FieldJob[] = [
+    {
+      id: 'J-1001',
+      title: 'HVAC Inspection',
+      customer: 'Westbridge Properties',
+      address: '14 Canal Road, Westbridge Tower',
+      contact: 'Hannah Cole',
+      phone: '+00 555 0201',
+      description: 'Inspect the HVAC system and check cooling performance.',
+      date: 'Today',
+      time: '08:00 – 10:00',
+      priority: 'High',
+      status: 'Assigned'
+    },
+    {
+      id: 'J-1004',
+      title: 'Fire Panel Maintenance',
+      customer: 'Harbor Medical Group',
+      address: '90 Garden Avenue, Harbor Medical Centre',
+      contact: 'Dr. Irfan Malik',
+      phone: '+00 555 0202',
+      description: 'Inspect the fire panel and verify its operational status.',
+      date: 'Today',
+      time: '11:00 – 13:00',
+      priority: 'Medium',
+      status: 'Assigned'
+    },
+    {
+      id: 'J-1006',
+      title: 'Access Control Inspection',
+      customer: 'Meridian Retail',
+      address: '72 Ring Road, Meridian Outlet',
+      contact: 'Sofia Alvarez',
+      phone: '+00 555 0203',
+      description: 'Check access control equipment and report any issues.',
+      date: 'Today',
+      time: '14:00 – 16:00',
+      priority: 'Low',
+      status: 'Assigned'
+    }
+  ];
+
+  selectedJob: FieldJob | null = null;
+
+  showJobDetails = false;
+  showFailureModal = false;
+  showReportModal = false;
+
+  failureReason = '';
+  reportNotes = '';
+
+  selectedPhotos: File[] = [];
+  signatureDrawn = false;
+
+  isDrawing = false;
+  lastX = 0;
+  lastY = 0;
+
+  successMessage = '';
+  errorMessage = '';
+
+  // LOGOUT METHOD
+  logoutUser(): void {
+    this.logout.emit();
+  }
+
+  get completedCount(): number {
+    return this.jobs.filter(job => job.status === 'Completed').length;
+  }
+
+  get remainingCount(): number {
+    return this.jobs.filter(
+      job => job.status === 'Assigned' || job.status === 'Started'
+    ).length;
+  }
+
+  get currentJob(): FieldJob | null {
+    return this.jobs.find(job => job.status === 'Started') || null;
+  }
+
+  getStatusClass(status: string): string {
+    return status.toLowerCase().replace(/\s+/g, '-');
+  }
+
+  openJobDetails(job: FieldJob) {
+    this.selectedJob = job;
+    this.showJobDetails = true;
+    this.clearMessages();
+  }
+
+  closeJobDetails() {
+    this.showJobDetails = false;
+    this.selectedJob = null;
+  }
+
+  startJob(job: FieldJob) {
+    if (!this.isOnDuty) {
+      this.showError('Please go on duty before starting a job.');
+      return;
+    }
+
+    if (this.currentJob) {
+      this.showError('Complete your current job before starting another.');
+      return;
+    }
+
+    if (job.status !== 'Assigned') {
+      this.showError('This job cannot be started.');
+      return;
+    }
+
+    job.status = 'Started';
+    this.showSuccess('Job started successfully.');
+    this.closeJobDetails();
+  }
+
+  completeJob(job: FieldJob) {
+    if (job.status !== 'Started') {
+      this.showError('Only a started job can be completed.');
+      return;
+    }
+
+    this.openReport(job);
+  }
+
+  openFailureModal(job: FieldJob) {
+    if (job.status !== 'Started') {
+      this.showError('Only a started job can be marked as failed.');
+      return;
+    }
+
+    this.selectedJob = job;
+    this.failureReason = '';
+    this.showFailureModal = true;
+    this.clearMessages();
+  }
+
+  closeFailureModal() {
+    this.showFailureModal = false;
+    this.failureReason = '';
+    this.selectedJob = null;
+  }
+
+  submitFailure() {
+    if (!this.selectedJob || this.selectedJob.status !== 'Started') {
+      return;
+    }
+
+    if (!this.failureReason.trim()) {
+      this.showError('Please provide a reason for failure.');
+      return;
+    }
+
+    this.selectedJob.status = 'Failed';
+    this.selectedJob.failureReason = this.failureReason.trim();
+
+    this.closeFailureModal();
+    this.showSuccess('Job marked as failed.');
+  }
+
+  openReport(job: FieldJob) {
+    this.selectedJob = job;
+    this.reportNotes = '';
+    this.selectedPhotos = [];
+    this.signatureDrawn = false;
+    this.showReportModal = true;
+    this.clearMessages();
+
+    setTimeout(() => this.prepareSignatureCanvas(), 100);
+  }
+
+  closeReportModal() {
+    this.showReportModal = false;
+    this.selectedJob = null;
+    this.reportNotes = '';
+    this.selectedPhotos = [];
+    this.signatureDrawn = false;
+  }
+
+  onPhotosSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+
+    if (!input.files) return;
+
+    const files = Array.from(input.files);
+
+    this.selectedPhotos = [
+      ...this.selectedPhotos,
+      ...files.filter(file => file.type.startsWith('image/'))
+    ];
+
+    input.value = '';
+  }
+
+  removePhoto(index: number) {
+    this.selectedPhotos.splice(index, 1);
+  }
+
+  prepareSignatureCanvas() {
+    if (!this.signatureCanvas) return;
+
+    const canvas = this.signatureCanvas.nativeElement;
+    const context = canvas.getContext('2d');
+
+    if (!context) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+
+    canvas.width = rect.width * ratio;
+    canvas.height = rect.height * ratio;
+
+    context.scale(ratio, ratio);
+    context.lineWidth = 2.5;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.strokeStyle = '#176b5b';
+  }
+
+  startDrawing(event: PointerEvent) {
+    if (!this.signatureCanvas) return;
+
+    const canvas = this.signatureCanvas.nativeElement;
+    const rect = canvas.getBoundingClientRect();
+
+    this.isDrawing = true;
+    this.lastX = event.clientX - rect.left;
+    this.lastY = event.clientY - rect.top;
+
+    canvas.setPointerCapture(event.pointerId);
+  }
+
+  drawSignature(event: PointerEvent) {
+    if (!this.isDrawing || !this.signatureCanvas) return;
+
+    const canvas = this.signatureCanvas.nativeElement;
+    const context = canvas.getContext('2d');
+
+    if (!context) return;
+
+    const rect = canvas.getBoundingClientRect();
+
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    context.beginPath();
+    context.moveTo(this.lastX, this.lastY);
+    context.lineTo(x, y);
+    context.stroke();
+
+    this.lastX = x;
+    this.lastY = y;
+
+    this.signatureDrawn = true;
+  }
+
+  stopDrawing() {
+    this.isDrawing = false;
+  }
+
+  clearSignature() {
+    if (!this.signatureCanvas) return;
+
+    const canvas = this.signatureCanvas.nativeElement;
+    const context = canvas.getContext('2d');
+
+    if (!context) return;
+
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    this.signatureDrawn = false;
+  }
+
+  submitReport() {
+    if (!this.selectedJob || this.selectedJob.status !== 'Started') {
+      return;
+    }
+
+    if (!this.reportNotes.trim()) {
+      this.showError('Please enter your job report notes.');
+      return;
+    }
+
+    if (this.selectedPhotos.length === 0) {
+      this.showError('Please upload at least one photo.');
+      return;
+    }
+
+    if (!this.signatureDrawn) {
+      this.showError('Please capture the customer signature.');
+      return;
+    }
+
+    this.selectedJob.status = 'Completed';
+
+    this.closeReportModal();
+    this.showSuccess('Job completed and report submitted successfully.');
+  }
+
+  toggleDuty() {
+    this.isOnDuty = !this.isOnDuty;
+
+    if (this.isOnDuty) {
+      this.showSuccess('You are now on duty.');
+    } else {
+      this.showSuccess('You are now off duty. Location updates stopped.');
+    }
+  }
+
+  showSuccess(message: string) {
+    this.successMessage = message;
+    this.errorMessage = '';
+
+    setTimeout(() => {
+      this.successMessage = '';
+    }, 3500);
+  }
+
+  showError(message: string) {
+    this.errorMessage = message;
+    this.successMessage = '';
+
+    setTimeout(() => {
+      this.errorMessage = '';
+    }, 3500);
+  }
+
+  clearMessages() {
+    this.successMessage = '';
+    this.errorMessage = '';
+  }
+
+}

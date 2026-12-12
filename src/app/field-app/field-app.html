@@ -1,0 +1,514 @@
+
+<div class="field-app">
+
+  <!-- HEADER -->
+  <header class="field-header">
+    <div class="brand">
+      <div class="brand-icon">F</div>
+      <div>
+        <h1>FieldFlow</h1>
+        <span>FIELD WORKSPACE</span>
+      </div>
+    </div>
+
+    <div class="profile">
+  <div class="avatar">MR</div>
+
+  <div class="profile-info">
+    <strong>{{ staffName }}</strong>
+    <span>{{ staffRole }}</span>
+  </div>
+
+  <button
+    type="button"
+    class="logout-btn"
+    (click)="logoutUser()">
+    ↪ Logout
+  </button>
+</div>
+  </header>
+
+
+  <!-- MAIN CONTENT -->
+  <main class="field-content">
+
+    <!-- WELCOME -->
+    <section class="welcome-section">
+      <div>
+        <p class="eyebrow">FIELD WORKSPACE</p>
+        <h2>Good day, {{ staffName.split(' ')[0] }}</h2>
+        <p class="welcome-subtitle">Here is your schedule for today.</p>
+      </div>
+
+      <div class="duty-card">
+        <div>
+          <span class="duty-label">YOUR STATUS</span>
+          <strong [class.on-duty-text]="isOnDuty">
+            {{ isOnDuty ? 'On Duty' : 'Off Duty' }}
+          </strong>
+        </div>
+
+        <button
+          type="button"
+          class="duty-toggle"
+          [class.active]="isOnDuty"
+          (click)="toggleDuty()">
+          {{ isOnDuty ? 'Go Off Duty' : 'Go On Duty' }}
+        </button>
+      </div>
+    </section>
+
+
+    <!-- NOTIFICATIONS -->
+    <div class="message success-message" *ngIf="successMessage">
+      <span>✓</span>
+      {{ successMessage }}
+    </div>
+
+    <div class="message error-message" *ngIf="errorMessage">
+      <span>!</span>
+      {{ errorMessage }}
+    </div>
+
+
+    <!-- STATS -->
+    <section class="stats-grid">
+
+      <div class="stat-card">
+        <div class="stat-icon total-icon">▤</div>
+        <div>
+          <span>Total Jobs</span>
+          <strong>{{ jobs.length }}</strong>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon progress-icon">◷</div>
+        <div>
+          <span>Remaining</span>
+          <strong>{{ remainingCount }}</strong>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon completed-icon">✓</div>
+        <div>
+          <span>Completed</span>
+          <strong>{{ completedCount }}</strong>
+        </div>
+      </div>
+
+    </section>
+
+
+    <!-- CURRENT JOB -->
+    <section class="current-job-card" *ngIf="currentJob">
+
+      <div class="current-job-heading">
+        <span class="live-indicator"></span>
+        CURRENTLY IN PROGRESS
+      </div>
+
+      <h3>{{ currentJob.title }}</h3>
+
+      <p>{{ currentJob.customer }}</p>
+
+      <div class="current-job-address">
+        {{ currentJob.address }}
+      </div>
+
+      <button
+        type="button"
+        class="current-job-btn"
+        (click)="openJobDetails(currentJob)">
+        View current job →
+      </button>
+
+    </section>
+
+
+    <!-- JOBS LIST -->
+    <section class="jobs-section">
+
+      <div class="section-heading">
+        <div>
+          <h2>Today's Jobs</h2>
+          <p>{{ jobs.length }} scheduled jobs</p>
+        </div>
+
+        <span class="date-badge">TODAY</span>
+      </div>
+
+
+      <div class="jobs-list">
+
+        <article class="job-card" *ngFor="let job of jobs">
+
+          <div class="job-card-top">
+
+            <span class="job-id">{{ job.id }}</span>
+
+            <span
+              class="status-badge"
+              [ngClass]="getStatusClass(job.status)">
+              {{ job.status }}
+            </span>
+
+          </div>
+
+          <div class="job-card-main">
+
+            <div class="job-title-row">
+              <h3>{{ job.title }}</h3>
+
+              <span
+                class="priority-badge"
+                [ngClass]="getStatusClass(job.priority)">
+                {{ job.priority }}
+              </span>
+            </div>
+
+            <p class="job-customer">{{ job.customer }}</p>
+
+            <div class="job-info">
+              <span>◷ {{ job.time }}</span>
+              <span>⌖ {{ job.address }}</span>
+            </div>
+
+          </div>
+
+          <div class="job-card-footer">
+
+            <button
+              type="button"
+              class="details-btn"
+              (click)="openJobDetails(job)">
+              View Details
+            </button>
+
+            <button
+              type="button"
+              class="start-btn"
+              *ngIf="job.status === 'Assigned'"
+              (click)="startJob(job)">
+              Start Job
+            </button>
+
+            <button
+              type="button"
+              class="complete-btn"
+              *ngIf="job.status === 'Started'"
+              (click)="completeJob(job)">
+              Complete Job
+            </button>
+
+          </div>
+
+        </article>
+
+        <div class="empty-jobs" *ngIf="jobs.length === 0">
+          <div class="empty-icon">▤</div>
+          <h3>No jobs scheduled</h3>
+          <p>You don't have any jobs assigned for today.</p>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+
+  <!-- JOB DETAILS MODAL -->
+  <div
+    class="modal-overlay"
+    *ngIf="showJobDetails && selectedJob"
+    (click)="closeJobDetails()">
+
+    <div class="modal" (click)="$event.stopPropagation()">
+
+      <div class="modal-header">
+        <div>
+          <span class="job-id">{{ selectedJob.id }}</span>
+          <h2>{{ selectedJob.title }}</h2>
+        </div>
+
+        <button
+          type="button"
+          class="close-btn"
+          (click)="closeJobDetails()">
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-body">
+
+        <div class="detail-group">
+          <span>Customer</span>
+          <strong>{{ selectedJob.customer }}</strong>
+        </div>
+
+        <div class="detail-group">
+          <span>Site Address</span>
+          <strong>{{ selectedJob.address }}</strong>
+        </div>
+
+        <div class="detail-group">
+          <span>Contact Person</span>
+          <strong>{{ selectedJob.contact }}</strong>
+        </div>
+
+        <div class="detail-group">
+          <span>Contact Number</span>
+          <a [href]="'tel:' + selectedJob.phone">
+            {{ selectedJob.phone }}
+          </a>
+        </div>
+
+        <div class="detail-group">
+          <span>Scheduled Time</span>
+          <strong>{{ selectedJob.time }}</strong>
+        </div>
+
+        <div class="detail-group">
+          <span>Instructions</span>
+          <p>{{ selectedJob.description }}</p>
+        </div>
+
+        <div class="detail-group">
+          <span>Status</span>
+          <strong>{{ selectedJob.status }}</strong>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="closeJobDetails()">
+          Close
+        </button>
+
+        <button
+          type="button"
+          class="start-btn"
+          *ngIf="selectedJob.status === 'Assigned'"
+          (click)="startJob(selectedJob)">
+          Start Job
+        </button>
+
+        <button
+          type="button"
+          class="complete-btn"
+          *ngIf="selectedJob.status === 'Started'"
+          (click)="completeJob(selectedJob)">
+          Complete Job
+        </button>
+
+        <button
+          type="button"
+          class="fail-btn"
+          *ngIf="selectedJob.status === 'Started'"
+          (click)="openFailureModal(selectedJob)">
+          Mark Failed
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- FAILURE REASON MODAL -->
+  <div
+    class="modal-overlay"
+    *ngIf="showFailureModal"
+    (click)="closeFailureModal()">
+
+    <div class="modal" (click)="$event.stopPropagation()">
+
+      <div class="modal-header">
+        <h2>Mark Job as Failed</h2>
+
+        <button
+          type="button"
+          class="close-btn"
+          (click)="closeFailureModal()">
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-body">
+
+        <label class="form-label">Reason for failure *</label>
+
+        <textarea
+          class="form-control"
+          rows="4"
+          [(ngModel)]="failureReason"
+          placeholder="Explain why this job could not be completed...">
+        </textarea>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="closeFailureModal()">
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="fail-btn"
+          (click)="submitFailure()">
+          Confirm Failure
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- JOB REPORT MODAL -->
+  <div
+    class="modal-overlay"
+    *ngIf="showReportModal"
+    (click)="closeReportModal()">
+
+    <div class="modal report-modal" (click)="$event.stopPropagation()">
+
+      <div class="modal-header">
+        <div>
+          <span class="job-id">{{ selectedJob?.id }}</span>
+          <h2>Job Completion Report</h2>
+        </div>
+
+        <button
+          type="button"
+          class="close-btn"
+          (click)="closeReportModal()">
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-body">
+
+        <!-- NOTES -->
+        <div class="report-section">
+          <label class="form-label">Work Notes *</label>
+
+          <textarea
+            class="form-control"
+            rows="4"
+            [(ngModel)]="reportNotes"
+            placeholder="Describe the work completed...">
+          </textarea>
+        </div>
+
+
+        <!-- PHOTOS -->
+        <div class="report-section">
+
+          <label class="form-label">Job Photos *</label>
+
+          <label class="upload-box">
+            <span class="upload-icon">↑</span>
+            <strong>Upload photos</strong>
+            <small>Choose one or more images</small>
+
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              capture="environment"
+              (change)="onPhotosSelected($event)">
+          </label>
+
+          <div class="photo-list" *ngIf="selectedPhotos.length > 0">
+
+            <div
+              class="photo-item"
+              *ngFor="let photo of selectedPhotos; let i = index">
+
+              <span>{{ photo.name }}</span>
+
+              <button
+                type="button"
+                (click)="removePhoto(i)">
+                Remove
+              </button>
+
+            </div>
+
+          </div>
+
+          <small class="helper-text">
+            {{ selectedPhotos.length }} photo(s) selected
+          </small>
+
+        </div>
+
+
+        <!-- SIGNATURE -->
+        <div class="report-section">
+
+          <div class="signature-heading">
+            <label class="form-label">Customer Signature *</label>
+
+            <button
+              type="button"
+              class="clear-signature"
+              (click)="clearSignature()">
+              Clear
+            </button>
+          </div>
+
+          <canvas
+            #signatureCanvas
+            class="signature-canvas"
+            (pointerdown)="startDrawing($event)"
+            (pointermove)="drawSignature($event)"
+            (pointerup)="stopDrawing()"
+            (pointerleave)="stopDrawing()"
+            (pointercancel)="stopDrawing()">
+          </canvas>
+
+          <small class="helper-text">
+            Ask the customer to sign above.
+          </small>
+
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="closeReportModal()">
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="complete-btn"
+          (click)="submitReport()">
+          Submit Report & Complete
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
