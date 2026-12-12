@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, Output, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 
@@ -16,6 +16,8 @@ interface SampleAccount {
   styleUrl: './login.css'
 })
 export class Login {
+
+  constructor(private cdr: ChangeDetectorRef) {}
 
   @Output() loginSuccess = new EventEmitter<void>();
 
@@ -97,9 +99,11 @@ export class Login {
       );
 
       this.loading = false;
+      this.cdr.detectChanges();
 
       if (!account) {
         this.errorMessage = 'Invalid email or password.';
+        this.cdr.detectChanges();
         return;
       }
 
@@ -113,6 +117,8 @@ export class Login {
 
       this.successMessage =
         `Welcome! You are logged in as ${account.role}.`;
+
+      this.cdr.detectChanges();
 
       this.loginSuccess.emit();
 
