@@ -1,92 +1,111 @@
 <div class="login-page">
-  <div class="login-container">
+
+  <!-- LEFT BRANDING PANEL -->
+  <div class="login-left">
 
     <div class="brand">
       <div class="brand-icon">F</div>
       <span>FieldFlow</span>
     </div>
 
-    <div class="heading">
-      <h1>Log in</h1>
-      <p>Welcome back! Please enter your details.</p>
+    <div class="hero-content">
+      <h1>
+        Field service work,
+        <span>organised in one place.</span>
+      </h1>
+
+      <p>
+        Plan jobs, schedule staff and follow work
+        from the office to the field.
+      </p>
     </div>
 
-    <form (ngSubmit)="login()">
-
-      <div class="form-group">
-        <label for="email">Email address</label>
-        <input
-          id="email"
-          type="email"
-          name="email"
-          [(ngModel)]="email"
-          placeholder="Enter your email"
-          autocomplete="username"
-        />
-      </div>
-
-      <div class="form-group">
-        <div class="password-label">
-          <label for="password">Password</label>
-        </div>
-
-        <div class="password-wrapper">
-          <input
-            id="password"
-            [type]="showPassword ? 'text' : 'password'"
-            name="password"
-            [(ngModel)]="password"
-            placeholder="Enter your password"
-            autocomplete="current-password"
-          />
-
-          <button
-            type="button"
-            class="eye-button"
-            (click)="togglePassword()"
-            [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
-          >
-            {{ showPassword ? 'Hide' : 'Show' }}
-          </button>
-        </div>
-      </div>
-
-      <div class="message error" *ngIf="errorMessage">
-        {{ errorMessage }}
-      </div>
-
-      <div class="message success" *ngIf="successMessage">
-        {{ successMessage }}
-      </div>
-
-      <button class="login-button" type="submit" [disabled]="loading">
-        {{ loading ? 'Logging in...' : 'Log in' }}
-      </button>
-
-    </form>
-
-    <div class="accounts-card">
-      <h3>Demo accounts</h3>
-      <p class="accounts-description">Select an account to fill in the details.</p>
-
-      <button
-        type="button"
-        class="account"
-        *ngFor="let account of sampleAccounts"
-        (click)="fillAccount(account)"
-        [class.selected]="selectedAccount === account.email"
-      >
-        <span class="account-role">{{ account.role }}</span>
-        <span class="account-email">{{ account.email }}</span>
-      </button>
-
-      <div class="demo-password">
-        <span>Password</span>
-        <strong>DEMO1234</strong>
-      </div>
+    <div class="left-footer">
+      <span>Smart operations. Better teamwork.</span>
     </div>
-
-    <p class="footer-text">© 2026 FieldFlow. All rights reserved.</p>
 
   </div>
+
+
+  <!-- RIGHT LOGIN PANEL -->
+  <div class="login-right">
+
+    <div class="login-container">
+
+      <div class="heading">
+        <h1>Log in</h1>
+        <p>Use your FieldFlow account to continue.</p>
+      </div>
+
+      <form (ngSubmit)="login()">
+
+        <div class="form-group">
+          <label for="email">Email</label>
+
+          <input
+            id="email"
+            type="email"
+            name="email"
+            [(ngModel)]="email"
+            placeholder="name@company.com"
+            autocomplete="username"
+          />
+        </div>
+
+
+        <div class="form-group">
+
+          <label for="password">Password</label>
+
+          <div class="password-wrapper">
+
+            <input
+              id="password"
+              [type]="showPassword ? 'text' : 'password'"
+              name="password"
+              [(ngModel)]="password"
+              autocomplete="current-password"
+            />
+
+            <button
+              type="button"
+              class="eye-button"
+              (click)="togglePassword()"
+              [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+            >
+              {{ showPassword ? 'Hide' : 'Show' }}
+            </button>
+
+          </div>
+
+        </div>
+
+
+        <div class="message error" *ngIf="errorMessage">
+          {{ errorMessage }}
+        </div>
+
+        <div class="message success" *ngIf="successMessage">
+          {{ successMessage }}
+        </div>
+
+
+        <button
+          class="login-button"
+          type="submit"
+          [disabled]="loading"
+        >
+          {{ loading ? 'Logging in...' : 'Log in' }}
+        </button>
+
+      </form>
+
+      <div class="login-footer">
+        <span>Secure access to your workspace</span>
+      </div>
+
+    </div>
+
+  </div>
+
 </div>
