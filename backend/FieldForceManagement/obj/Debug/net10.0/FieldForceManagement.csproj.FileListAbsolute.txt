@@ -32,3 +32,14 @@ C:\Users\User\field-force-management-system\backend\FieldForceManagement\obj\Deb
 C:\Users\User\field-force-management-system\backend\FieldForceManagement\obj\Debug\net10.0\FieldForceManagement.pdb
 C:\Users\User\field-force-management-system\backend\FieldForceManagement\obj\Debug\net10.0\FieldForceManagement.genruntimeconfig.cache
 C:\Users\User\field-force-management-system\backend\FieldForceManagement\obj\Debug\net10.0\ref\FieldForceManagement.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\Dapper.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\Microsoft.AspNetCore.Authentication.JwtBearer.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\Microsoft.Bcl.Cryptography.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\Microsoft.IdentityModel.Abstractions.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\Microsoft.IdentityModel.JsonWebTokens.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\Microsoft.IdentityModel.Logging.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\Microsoft.IdentityModel.Protocols.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\Microsoft.IdentityModel.Tokens.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\MySqlConnector.dll
+C:\Users\User\field-force-management-system\backend\FieldForceManagement\bin\Debug\net10.0\System.IdentityModel.Tokens.Jwt.dll

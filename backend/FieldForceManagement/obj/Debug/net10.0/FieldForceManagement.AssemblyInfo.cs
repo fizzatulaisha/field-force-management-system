@@ -10,10 +10,11 @@
 using System;
 using System.Reflection;
 
+[assembly: Microsoft.Extensions.Configuration.UserSecrets.UserSecretsIdAttribute("112a766b-3d06-4a40-97bd-83b2673ffe5a")]
 [assembly: System.Reflection.AssemblyCompanyAttribute("FieldForceManagement")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d8d7ab6761041e54c7fd9d54c59a114960d9a0e2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+74c2aaeafa8b362fe3f32bced609c45dbea87d03")]
 [assembly: System.Reflection.AssemblyProductAttribute("FieldForceManagement")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FieldForceManagement")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
