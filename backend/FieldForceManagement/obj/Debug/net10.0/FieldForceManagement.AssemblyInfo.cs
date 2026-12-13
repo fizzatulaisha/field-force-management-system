@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FieldForceManagement")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4fef7c4720418022b3fd3d1e20738386db6ca333")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f18529ec9347c6f7f256c07aec883d64ac13258a")]
 [assembly: System.Reflection.AssemblyProductAttribute("FieldForceManagement")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FieldForceManagement")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
