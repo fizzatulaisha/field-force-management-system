@@ -1,0 +1,83 @@
+
+using Microsoft.AspNetCore.Mvc;
+using FieldForceManagement.Repositories;
+
+namespace FieldForceManagement.Controllers;
+
+[ApiController]
+[Route("api/jobs")]
+public class JobStatusController : ControllerBase
+{
+    private readonly JobStatusHistoryRepository _historyRepository;
+
+    public JobStatusController(
+        JobStatusHistoryRepository historyRepository)
+    {
+        _historyRepository = historyRepository;
+    }
+
+    // Update job status
+    [HttpPut("{jobId}/status")]
+    public async Task<IActionResult> ChangeStatus(
+        int jobId,
+        [FromBody] ChangeJobStatusRequest request)
+    {
+        if (jobId <= 0)
+        {
+            return BadRequest("Invalid job ID.");
+        }
+
+        if (request.ChangedBy <= 0)
+        {
+            return BadRequest("Invalid user ID.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.NewStatus))
+        {
+            return BadRequest("New status is required.");
+        }
+
+        var result = await _historyRepository.ChangeStatusAsync(
+            jobId,
+            request.NewStatus,
+            request.ChangedBy,
+            request.Reason
+        );
+
+        if (!result.Success)
+        {
+            if (result.Message == "Job not found.")
+            {
+                return NotFound(result.Message);
+            }
+
+            return Conflict(result.Message);
+        }
+
+        return Ok(result.Message);
+    }
+
+    // Get job status history
+    [HttpGet("{jobId}/history")]
+    public async Task<IActionResult> GetHistory(int jobId)
+    {
+        if (jobId <= 0)
+        {
+            return BadRequest("Invalid job ID.");
+        }
+
+        var history =
+            await _historyRepository.GetByJobIdAsync(jobId);
+
+        return Ok(history);
+    }
+}
+
+public class ChangeJobStatusRequest
+{
+    public string NewStatus { get; set; } = string.Empty;
+
+    public int ChangedBy { get; set; }
+
+    public string? Reason { get; set; }
+}
