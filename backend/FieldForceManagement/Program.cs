@@ -1,4 +1,6 @@
+using FieldForceManagement.Data;
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton<DbConnectionFactory>();
 
 // Add services to the container.
 
@@ -19,5 +21,6 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGet("/ping", () => "API is responding!");
 
 app.Run();
