@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
 builder.Services.AddScoped<JobQueryRepository>();
+builder.Services.AddScoped<DashboardRepository>();
 builder.Services.AddScoped<LocationPingRepository>();
 builder.Services.AddScoped<JobReportRepository>();
 builder.Services.AddScoped<JobStatusService>();
