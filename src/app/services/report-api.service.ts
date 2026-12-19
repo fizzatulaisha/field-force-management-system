@@ -7,24 +7,18 @@ import { ReportPayload } from './offline-queue.service';
   providedIn: 'root'
 })
 export class ReportApiService {
-
-  private readonly apiUrl = 'https://localhost:7001/api/reports';
+  private readonly apiUrl = 'https://localhost:7127/api/reports';
 
   constructor(private http: HttpClient) {}
 
   submitReport(
     payload: ReportPayload,
     requestId: string
-  ): Observable<any> {
-
+  ): Observable<unknown> {
     const headers = new HttpHeaders({
       'Idempotency-Key': requestId
     });
 
-    return this.http.post(
-      this.apiUrl,
-      payload,
-      { headers }
-    );
+    return this.http.post(this.apiUrl, payload, { headers });
   }
 }
