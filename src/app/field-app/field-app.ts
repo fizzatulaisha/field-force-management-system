@@ -8,6 +8,13 @@ import {
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { ReportApiService } from '../services/report-api.service';
+import {
+  OfflineQueueService,
+  ReportPayload
+} from '../services/offline-queue.service';
+import { RequestIdService } from '../services/request-id.service';
 
 interface FieldJob {
   id: string;
@@ -107,8 +114,16 @@ export class FieldApp {
   lastX = 0;
   lastY = 0;
 
+  isSubmittingReport = false;
+
   successMessage = '';
   errorMessage = '';
+
+  constructor(
+    private reportApi: ReportApiService,
+    private offlineQueue: OfflineQueueService,
+    private requestIdService: RequestIdService
+  ) {}
 
   // LOGOUT METHOD
   logoutUser(): void {
@@ -347,9 +362,33 @@ export class FieldApp {
     this.signatureDrawn = false;
   }
 
-  // SUBMIT REPORT WITH VALIDATION
-  submitReport() {
-    if (!this.selectedJob || this.selectedJob.status !== 'Started') {
+  private parseNumericJobId(jobId: string): number {
+    const parsed = Number(jobId.replace(/\D+/g, ''));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  }
+
+  private resolveSubmittedBy(): number {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem('fieldflow_session') || 'null'
+      );
+      const id = Number(saved?.userId ?? saved?.id ?? 1);
+      return Number.isFinite(id) && id > 0 ? id : 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  private getSignatureDataUrl(): string {
+    if (!this.signatureCanvas || !this.signatureDrawn) {
+      return '';
+    }
+    return this.signatureCanvas.nativeElement.toDataURL('image/png');
+  }
+
+  // SUBMIT REPORT WITH VALIDATION + OFFLINE QUEUE
+  async submitReport(): Promise<void> {
+    if (!this.selectedJob || this.selectedJob.status !== 'Started' || this.isSubmittingReport) {
       return;
     }
 
@@ -375,11 +414,49 @@ export class FieldApp {
       return;
     }
 
-    this.selectedJob.status = 'Completed';
+    const job = this.selectedJob;
+    const payload: ReportPayload = {
+      jobId: this.parseNumericJobId(job.id),
+      submittedBy: this.resolveSubmittedBy(),
+      notes: this.reportNotes.trim(),
+      photoUrl: this.selectedPhotos[0]?.name || '',
+      signatureUrl: this.getSignatureDataUrl()
+    };
 
-    this.closeReportModal();
+    const requestId = this.requestIdService.generate();
+    this.isSubmittingReport = true;
 
-    this.showSuccess('Job completed and report submitted successfully.');
+    try {
+      if (!navigator.onLine) {
+        await this.offlineQueue.saveRequest({
+          requestId,
+          payload,
+          createdAt: Date.now()
+        });
+
+        job.status = 'Completed';
+        this.closeReportModal();
+        this.showSuccess('Offline: report queued locally and will sync on reconnect.');
+        return;
+      }
+
+      await firstValueFrom(this.reportApi.submitReport(payload, requestId));
+      job.status = 'Completed';
+      this.closeReportModal();
+      this.showSuccess('Job completed and report submitted successfully.');
+    } catch {
+      await this.offlineQueue.saveRequest({
+        requestId,
+        payload,
+        createdAt: Date.now()
+      });
+
+      job.status = 'Completed';
+      this.closeReportModal();
+      this.showSuccess('Server unreachable: report queued in IndexedDB for retry.');
+    } finally {
+      this.isSubmittingReport = false;
+    }
   }
 
   // DUTY TOGGLE
@@ -415,5 +492,4 @@ export class FieldApp {
     this.successMessage = '';
     this.errorMessage = '';
   }
-
 }
