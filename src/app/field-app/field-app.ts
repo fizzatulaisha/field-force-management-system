@@ -423,7 +423,7 @@ export class FieldApp {
       signatureUrl: this.getSignatureDataUrl()
     };
 
-    const requestId = this.requestIdService.generate();
+    const requestId = this.requestIdService.generateRequestId();
     this.isSubmittingReport = true;
 
     try {
