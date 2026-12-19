@@ -1,12 +1,12 @@
+import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Jobs } from '../jobs/jobs';
 import { Schedule } from '../schedule/schedule';
 import { LiveMap } from '../live-map/live-map';
 import { Staff } from '../staff/staff';
 import { Customers } from '../customers/customers';
 import { Sites } from '../sites/sites';
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 
 interface Job {
   id: string;
@@ -25,11 +25,12 @@ interface Activity {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, Jobs, Schedule, LiveMap,Staff,Customers,Sites],
+  imports: [CommonModule, FormsModule, Jobs, Schedule, LiveMap, Staff, Customers, Sites],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css'
 })
 export class Dashboard implements OnInit {
+  @Output('logout') logoutEmitter = new EventEmitter<void>();
 
   userName = 'Alex Morgan';
   firstName = 'Alex';
@@ -170,50 +171,34 @@ export class Dashboard implements OnInit {
   // KPI COUNTS
 
   get completedCount(): number {
-    return this.jobs.filter(
-      job => job.status === 'Completed'
-    ).length;
+    return this.jobs.filter(job => job.status === 'Completed').length;
   }
 
   get inProgressCount(): number {
-    return this.jobs.filter(
-      job => job.status === 'Started'
-    ).length;
+    return this.jobs.filter(job => job.status === 'Started').length;
   }
 
   get overdueCount(): number {
-    return 2;
+    return this.jobs.filter(job => job.status === 'Overdue').length;
   }
 
   get unassignedCount(): number {
-    return this.jobs.filter(
-      job => job.staff === 'Unassigned'
-    ).length + 2;
+    return this.jobs.filter(job => job.staff === 'Unassigned').length;
   }
 
   // FILTERED JOBS
 
   get filteredJobs(): Job[] {
-
-    if (
-      this.activeFilter === 'Completed' ||
-      this.activeFilter === 'Started'
-    ) {
-      return this.jobs.filter(
-        job => job.status === this.activeFilter
-      );
+    if (this.activeFilter === 'Completed' || this.activeFilter === 'Started') {
+      return this.jobs.filter(job => job.status === this.activeFilter);
     }
 
     if (this.activeFilter === 'Unassigned') {
-      return this.jobs.filter(
-        job => job.staff === 'Unassigned'
-      );
+      return this.jobs.filter(job => job.staff === 'Unassigned');
     }
 
     if (this.activeFilter === 'Overdue') {
-      return this.jobs.filter(
-        job => job.status === 'Overdue'
-      );
+      return this.jobs.filter(job => job.status === 'Overdue');
     }
 
     return this.jobs;
@@ -222,64 +207,44 @@ export class Dashboard implements OnInit {
   // INITIALIZATION
 
   ngOnInit(): void {
-
     this.resetData();
 
     try {
-
       const saved = JSON.parse(
         localStorage.getItem('fieldflow_session') || 'null'
       );
 
       if (saved) {
-
         if (saved.role === 'Planner') {
           this.applyUserProfile('planner');
-        }
-
-        else if (saved.role === 'Field Staff') {
+        } else if (saved.role === 'Field Staff') {
           this.applyUserProfile('staff');
         }
-
       }
-
     } catch {
       // Invalid saved session
     }
-
   }
 
   // RESET DATA
 
   resetData(): void {
-
-    this.jobs = this.initialJobs.map(
-      job => ({ ...job })
-    );
-
-    this.activities = this.initialActivities.map(
-      activity => ({ ...activity })
-    );
-
+    this.jobs = this.initialJobs.map(job => ({ ...job }));
+    this.activities = this.initialActivities.map(activity => ({ ...activity }));
     this.activeFilter = null;
     this.nextJobNumber = 1018;
-
   }
 
   // USER PROFILE
 
   applyUserProfile(role: string): void {
-
-    const user = this.demoUsers[role] ||
-      this.demoUsers.admin;
+    const user = this.demoUsers[role] || this.demoUsers.admin;
 
     this.selectedDemoRole = role;
-
     this.userName = user.name;
     this.firstName = user.firstName;
     this.userAvatar = user.initials;
     this.userRole = user.role;
-
   }
 
   changeDemoRole(role: string): void {
@@ -301,12 +266,7 @@ export class Dashboard implements OnInit {
   // FILTERS
 
   setFilter(filter: string): void {
-
-    this.activeFilter =
-      this.activeFilter === filter
-        ? null
-        : filter;
-
+    this.activeFilter = this.activeFilter === filter ? null : filter;
   }
 
   clearFilter(): void {
@@ -316,84 +276,53 @@ export class Dashboard implements OnInit {
   // STATUS COLORS
 
   getStatusClass(status: string): string {
-
     const classes: any = {
-
       Completed: 'status-completed',
       Started: 'status-started',
       Assigned: 'status-assigned',
       Created: 'status-created',
       Overdue: 'status-overdue'
-
     };
 
     return classes[status] || 'status-created';
-
   }
 
   // UPDATE JOB STATUS
 
   advanceJobStatus(job: Job): void {
+    const currentIndex = this.statusOrder.indexOf(job.status);
 
-    const currentIndex =
-      this.statusOrder.indexOf(job.status);
-
-    if (
-      currentIndex === -1 ||
-      currentIndex === this.statusOrder.length - 1
-    ) {
+    if (currentIndex === -1 || currentIndex === this.statusOrder.length - 1) {
       return;
     }
 
-    const nextStatus =
-      this.statusOrder[currentIndex + 1];
-
+    const nextStatus = this.statusOrder[currentIndex + 1];
     job.status = nextStatus;
 
     const verbMap: any = {
-
       Created: 'Job created',
       Assigned: 'Job assigned',
       Started: 'Job started',
       Completed: 'Job completed'
-
     };
 
     this.activities.unshift({
-
       title: verbMap[nextStatus],
-
       meta: `${job.id} · ${job.title} · ${job.staff}`,
-
       time: this.getCurrentTimestamp()
-
     });
-
   }
 
   // CURRENT TIMESTAMP
 
   getCurrentTimestamp(): string {
-
     const now = new Date();
-
-    const hours = String(
-      now.getHours()
-    ).padStart(2, '0');
-
-    const minutes = String(
-      now.getMinutes()
-    ).padStart(2, '0');
-
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
     const day = now.getDate();
-
-    const month = now.toLocaleString(
-      'en-US',
-      { month: 'short' }
-    );
+    const month = now.toLocaleString('en-US', { month: 'short' });
 
     return `${day} ${month}, ${hours}:${minutes}`;
-
   }
 
   // CREATE JOB MODAL
@@ -403,19 +332,15 @@ export class Dashboard implements OnInit {
   }
 
   closeCreateModal(): void {
-
     this.showCreateModal = false;
-
     this.newJobTitle = '';
     this.newJobStaff = 'Unassigned';
     this.newJobTime = '16:00–18:00';
-
   }
 
   // CREATE JOB
 
   createJob(): void {
-
     const title = this.newJobTitle.trim();
     const staff = this.newJobStaff;
     const time = this.newJobTime.trim();
@@ -424,60 +349,39 @@ export class Dashboard implements OnInit {
       return;
     }
 
-    const newId =
-      `J-${this.nextJobNumber++}`;
-
-    const status =
-      staff === 'Unassigned'
-        ? 'Created'
-        : 'Assigned';
+    const newId = `J-${this.nextJobNumber++}`;
+    const status = staff === 'Unassigned' ? 'Created' : 'Assigned';
 
     this.jobs.push({
-
       id: newId,
-      title: title,
-      staff: staff,
-      time: time,
-      status: status
-
+      title,
+      staff,
+      time,
+      status
     });
 
     this.activities.unshift({
-
-      title: status === 'Assigned'
-        ? 'Job assigned'
-        : 'Job created',
-
+      title: status === 'Assigned' ? 'Job assigned' : 'Job created',
       meta: `${newId} · ${title} · ${staff}`,
-
       time: this.getCurrentTimestamp()
-
     });
 
     this.closeCreateModal();
-
   }
 
   // RESET DEMONSTRATION
 
   resetDemo(): void {
-
     this.resetData();
-
     this.applyUserProfile('admin');
-
     this.showDemoPopover = false;
-
   }
 
   // LOGOUT
 
   logout(): void {
-
     localStorage.removeItem('fieldflow_session');
-
-    window.location.reload();
-
+    localStorage.removeItem('token');
+    this.logoutEmitter.emit();
   }
-
 }

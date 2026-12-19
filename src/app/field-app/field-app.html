@@ -1,31 +1,35 @@
-
 <div class="field-app">
 
   <!-- HEADER -->
   <header class="field-header">
+
     <div class="brand">
       <div class="brand-icon">F</div>
-      <div>
+
+      <div class="brand-text">
         <h1>FieldFlow</h1>
         <span>FIELD WORKSPACE</span>
       </div>
     </div>
 
     <div class="profile">
-  <div class="avatar">MR</div>
 
-  <div class="profile-info">
-    <strong>{{ staffName }}</strong>
-    <span>{{ staffRole }}</span>
-  </div>
+      <div class="avatar">MR</div>
 
-  <button
-    type="button"
-    class="logout-btn"
-    (click)="logoutUser()">
-    ↪ Logout
-  </button>
-</div>
+      <div class="profile-info">
+        <strong>{{ staffName }}</strong>
+        <span>{{ staffRole }}</span>
+      </div>
+
+      <button
+        type="button"
+        class="logout-btn"
+        (click)="logoutUser()">
+        ↪ Logout
+      </button>
+
+    </div>
+
   </header>
 
 
@@ -34,15 +38,22 @@
 
     <!-- WELCOME -->
     <section class="welcome-section">
+
       <div>
         <p class="eyebrow">FIELD WORKSPACE</p>
+
         <h2>Good day, {{ staffName.split(' ')[0] }}</h2>
-        <p class="welcome-subtitle">Here is your schedule for today.</p>
+
+        <p class="welcome-subtitle">
+          Here is your schedule for today.
+        </p>
       </div>
 
       <div class="duty-card">
+
         <div>
           <span class="duty-label">YOUR STATUS</span>
+
           <strong [class.on-duty-text]="isOnDuty">
             {{ isOnDuty ? 'On Duty' : 'Off Duty' }}
           </strong>
@@ -55,7 +66,9 @@
           (click)="toggleDuty()">
           {{ isOnDuty ? 'Go Off Duty' : 'Go On Duty' }}
         </button>
+
       </div>
+
     </section>
 
 
@@ -75,27 +88,38 @@
     <section class="stats-grid">
 
       <div class="stat-card">
+
         <div class="stat-icon total-icon">▤</div>
+
         <div>
           <span>Total Jobs</span>
           <strong>{{ jobs.length }}</strong>
         </div>
+
       </div>
 
+
       <div class="stat-card">
+
         <div class="stat-icon progress-icon">◷</div>
+
         <div>
           <span>Remaining</span>
           <strong>{{ remainingCount }}</strong>
         </div>
+
       </div>
 
+
       <div class="stat-card">
+
         <div class="stat-icon completed-icon">✓</div>
+
         <div>
           <span>Completed</span>
           <strong>{{ completedCount }}</strong>
         </div>
+
       </div>
 
     </section>
@@ -131,12 +155,14 @@
     <section class="jobs-section">
 
       <div class="section-heading">
+
         <div>
           <h2>Today's Jobs</h2>
           <p>{{ jobs.length }} scheduled jobs</p>
         </div>
 
         <span class="date-badge">TODAY</span>
+
       </div>
 
 
@@ -156,9 +182,11 @@
 
           </div>
 
+
           <div class="job-card-main">
 
             <div class="job-title-row">
+
               <h3>{{ job.title }}</h3>
 
               <span
@@ -166,6 +194,7 @@
                 [ngClass]="getStatusClass(job.priority)">
                 {{ job.priority }}
               </span>
+
             </div>
 
             <p class="job-customer">{{ job.customer }}</p>
@@ -176,6 +205,7 @@
             </div>
 
           </div>
+
 
           <div class="job-card-footer">
 
@@ -206,10 +236,15 @@
 
         </article>
 
+
         <div class="empty-jobs" *ngIf="jobs.length === 0">
+
           <div class="empty-icon">▤</div>
+
           <h3>No jobs scheduled</h3>
+
           <p>You don't have any jobs assigned for today.</p>
+
         </div>
 
       </div>
@@ -228,6 +263,7 @@
     <div class="modal" (click)="$event.stopPropagation()">
 
       <div class="modal-header">
+
         <div>
           <span class="job-id">{{ selectedJob.id }}</span>
           <h2>{{ selectedJob.title }}</h2>
@@ -239,7 +275,9 @@
           (click)="closeJobDetails()">
           &times;
         </button>
+
       </div>
+
 
       <div class="modal-body">
 
@@ -281,6 +319,7 @@
         </div>
 
       </div>
+
 
       <div class="modal-footer">
 
@@ -331,6 +370,7 @@
     <div class="modal" (click)="$event.stopPropagation()">
 
       <div class="modal-header">
+
         <h2>Mark Job as Failed</h2>
 
         <button
@@ -339,11 +379,15 @@
           (click)="closeFailureModal()">
           &times;
         </button>
+
       </div>
+
 
       <div class="modal-body">
 
-        <label class="form-label">Reason for failure *</label>
+        <label class="form-label">
+          Reason for failure *
+        </label>
 
         <textarea
           class="form-control"
@@ -353,6 +397,7 @@
         </textarea>
 
       </div>
+
 
       <div class="modal-footer">
 
@@ -383,9 +428,12 @@
     *ngIf="showReportModal"
     (click)="closeReportModal()">
 
-    <div class="modal report-modal" (click)="$event.stopPropagation()">
+    <div
+      class="modal report-modal"
+      (click)="$event.stopPropagation()">
 
       <div class="modal-header">
+
         <div>
           <span class="job-id">{{ selectedJob?.id }}</span>
           <h2>Job Completion Report</h2>
@@ -397,31 +445,49 @@
           (click)="closeReportModal()">
           &times;
         </button>
+
       </div>
+
 
       <div class="modal-body">
 
         <!-- NOTES -->
         <div class="report-section">
-          <label class="form-label">Work Notes *</label>
+
+          <label class="form-label">
+            Work Notes *
+          </label>
 
           <textarea
             class="form-control"
             rows="4"
             [(ngModel)]="reportNotes"
+            (ngModelChange)="reportErrors.notes = ''"
             placeholder="Describe the work completed...">
           </textarea>
+
+          <small
+            class="field-error"
+            *ngIf="reportErrors.notes">
+            {{ reportErrors.notes }}
+          </small>
+
         </div>
 
 
         <!-- PHOTOS -->
         <div class="report-section">
 
-          <label class="form-label">Job Photos *</label>
+          <label class="form-label">
+            Job Photos *
+          </label>
 
           <label class="upload-box">
+
             <span class="upload-icon">↑</span>
+
             <strong>Upload photos</strong>
+
             <small>Choose one or more images</small>
 
             <input
@@ -430,9 +496,13 @@
               multiple
               capture="environment"
               (change)="onPhotosSelected($event)">
+
           </label>
 
-          <div class="photo-list" *ngIf="selectedPhotos.length > 0">
+
+          <div
+            class="photo-list"
+            *ngIf="selectedPhotos.length > 0">
 
             <div
               class="photo-item"
@@ -450,8 +520,15 @@
 
           </div>
 
+
           <small class="helper-text">
             {{ selectedPhotos.length }} photo(s) selected
+          </small>
+
+          <small
+            class="field-error"
+            *ngIf="reportErrors.photos">
+            {{ reportErrors.photos }}
           </small>
 
         </div>
@@ -461,7 +538,10 @@
         <div class="report-section">
 
           <div class="signature-heading">
-            <label class="form-label">Customer Signature *</label>
+
+            <label class="form-label">
+              Customer Signature *
+            </label>
 
             <button
               type="button"
@@ -469,7 +549,9 @@
               (click)="clearSignature()">
               Clear
             </button>
+
           </div>
+
 
           <canvas
             #signatureCanvas
@@ -481,13 +563,21 @@
             (pointercancel)="stopDrawing()">
           </canvas>
 
+
           <small class="helper-text">
             Ask the customer to sign above.
+          </small>
+
+          <small
+            class="field-error"
+            *ngIf="reportErrors.signature">
+            {{ reportErrors.signature }}
           </small>
 
         </div>
 
       </div>
+
 
       <div class="modal-footer">
 

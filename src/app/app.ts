@@ -1,54 +1,43 @@
-
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 import { Login } from './login/login';
 import { Dashboard } from './dashboard/dashboard';
 import { FieldApp } from './field-app/field-app';
+import { OfflineSyncService } from './services/offline-sync.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [
-    CommonModule,
-    Login,
-    Dashboard,
-    FieldApp
-  ],
+  imports: [CommonModule, Login, Dashboard, FieldApp],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
 export class App implements OnInit {
-
   isLoggedIn = false;
   currentRole = '';
 
+  constructor(private offlineSync: OfflineSyncService) {}
+
   ngOnInit(): void {
     this.checkSession();
+    void this.offlineSync.syncPendingReports();
   }
 
   checkSession(): void {
-
-    const session = localStorage.getItem('fieldflow_session');
-
-    if (session) {
-      try {
-        const user = JSON.parse(session);
-
-        this.isLoggedIn = true;
-        this.currentRole = user.role || '';
-
-      } catch {
-        localStorage.removeItem('fieldflow_session');
-        this.isLoggedIn = false;
-        this.currentRole = '';
-      }
-
-    } else {
-      this.isLoggedIn = false;
-      this.currentRole = '';
+    const raw = localStorage.getItem('fieldflow_session');
+    if (!raw) {
+      this.clearAuthState();
+      return;
     }
 
+    try {
+      const user = JSON.parse(raw) as { role?: string };
+      this.isLoggedIn = true;
+      this.currentRole = user.role || '';
+    } catch {
+      this.clearAuthState();
+    }
   }
 
   get isFieldStaff(): boolean {
@@ -57,10 +46,17 @@ export class App implements OnInit {
 
   onLoginSuccess(): void {
     this.checkSession();
+    void this.offlineSync.syncPendingReports();
   }
-  
+
   onLogout(): void {
-  localStorage.removeItem('fieldflow_session');
-  this.checkSession();
-}
+    this.clearAuthState();
+  }
+
+  private clearAuthState(): void {
+    localStorage.removeItem('fieldflow_session');
+    localStorage.removeItem('token');
+    this.isLoggedIn = false;
+    this.currentRole = '';
+  }
 }

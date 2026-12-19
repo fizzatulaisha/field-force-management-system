@@ -33,7 +33,6 @@ interface FieldJob {
 })
 export class FieldApp {
 
-  // LOGOUT EVENT
   @Output() logout = new EventEmitter<void>();
 
   @ViewChild('signatureCanvas')
@@ -94,6 +93,12 @@ export class FieldApp {
 
   failureReason = '';
   reportNotes = '';
+
+  reportErrors = {
+    notes: '',
+    photos: '',
+    signature: ''
+  };
 
   selectedPhotos: File[] = [];
   signatureDrawn = false;
@@ -204,25 +209,42 @@ export class FieldApp {
     this.showSuccess('Job marked as failed.');
   }
 
+  // OPEN REPORT MODAL
   openReport(job: FieldJob) {
     this.selectedJob = job;
     this.reportNotes = '';
     this.selectedPhotos = [];
     this.signatureDrawn = false;
+
+    this.reportErrors = {
+      notes: '',
+      photos: '',
+      signature: ''
+    };
+
     this.showReportModal = true;
     this.clearMessages();
 
     setTimeout(() => this.prepareSignatureCanvas(), 100);
   }
 
+  // CLOSE REPORT MODAL
   closeReportModal() {
     this.showReportModal = false;
     this.selectedJob = null;
     this.reportNotes = '';
     this.selectedPhotos = [];
     this.signatureDrawn = false;
+    this.isDrawing = false;
+
+    this.reportErrors = {
+      notes: '',
+      photos: '',
+      signature: ''
+    };
   }
 
+  // PHOTO UPLOAD
   onPhotosSelected(event: Event) {
     const input = event.target as HTMLInputElement;
 
@@ -235,6 +257,10 @@ export class FieldApp {
       ...files.filter(file => file.type.startsWith('image/'))
     ];
 
+    if (this.selectedPhotos.length > 0) {
+      this.reportErrors.photos = '';
+    }
+
     input.value = '';
   }
 
@@ -242,6 +268,7 @@ export class FieldApp {
     this.selectedPhotos.splice(index, 1);
   }
 
+  // PREPARE SIGNATURE CANVAS
   prepareSignatureCanvas() {
     if (!this.signatureCanvas) return;
 
@@ -263,6 +290,7 @@ export class FieldApp {
     context.strokeStyle = '#176b5b';
   }
 
+  // START SIGNATURE DRAWING
   startDrawing(event: PointerEvent) {
     if (!this.signatureCanvas) return;
 
@@ -276,6 +304,7 @@ export class FieldApp {
     canvas.setPointerCapture(event.pointerId);
   }
 
+  // DRAW SIGNATURE
   drawSignature(event: PointerEvent) {
     if (!this.isDrawing || !this.signatureCanvas) return;
 
@@ -298,12 +327,14 @@ export class FieldApp {
     this.lastY = y;
 
     this.signatureDrawn = true;
+    this.reportErrors.signature = '';
   }
 
   stopDrawing() {
     this.isDrawing = false;
   }
 
+  // CLEAR SIGNATURE
   clearSignature() {
     if (!this.signatureCanvas) return;
 
@@ -316,32 +347,42 @@ export class FieldApp {
     this.signatureDrawn = false;
   }
 
+  // SUBMIT REPORT WITH VALIDATION
   submitReport() {
     if (!this.selectedJob || this.selectedJob.status !== 'Started') {
       return;
     }
 
-    if (!this.reportNotes.trim()) {
-      this.showError('Please enter your job report notes.');
-      return;
-    }
+    this.reportErrors = {
+      notes: this.reportNotes.trim()
+        ? ''
+        : 'Please enter your job report notes.',
 
-    if (this.selectedPhotos.length === 0) {
-      this.showError('Please upload at least one photo.');
-      return;
-    }
+      photos: this.selectedPhotos.length > 0
+        ? ''
+        : 'Please upload at least one photo.',
 
-    if (!this.signatureDrawn) {
-      this.showError('Please capture the customer signature.');
+      signature: this.signatureDrawn
+        ? ''
+        : 'Please capture the customer signature.'
+    };
+
+    if (
+      this.reportErrors.notes ||
+      this.reportErrors.photos ||
+      this.reportErrors.signature
+    ) {
       return;
     }
 
     this.selectedJob.status = 'Completed';
 
     this.closeReportModal();
+
     this.showSuccess('Job completed and report submitted successfully.');
   }
 
+  // DUTY TOGGLE
   toggleDuty() {
     this.isOnDuty = !this.isOnDuty;
 
