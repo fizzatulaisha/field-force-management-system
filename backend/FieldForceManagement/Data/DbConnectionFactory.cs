@@ -1,22 +1,12 @@
-
 using MySqlConnector;
 
 namespace FieldForceManagement.Data;
 
-public class DbConnectionFactory
+public sealed class DbConnectionFactory(IConfiguration configuration)
 {
-    private readonly IConfiguration _configuration;
+    private readonly string _connectionString =
+        configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("DefaultConnection is missing.");
 
-    public DbConnectionFactory(IConfiguration configuration)
-    {
-        _configuration = configuration;
-    }
-
-    public MySqlConnection CreateConnection()
-    {
-        var connectionString =
-            _configuration.GetConnectionString("DefaultConnection");
-
-        return new MySqlConnection(connectionString);
-    }
+    public MySqlConnection CreateConnection() => new(_connectionString);
 }
