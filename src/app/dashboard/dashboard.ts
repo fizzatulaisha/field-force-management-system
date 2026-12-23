@@ -51,6 +51,7 @@ export class Dashboard implements OnInit {
   newJobTime = '16:00–18:00';
 
   nextJobNumber = 1018;
+  selectedDemoRole = 'admin';
 
   state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
   errorMessage = '';
@@ -105,10 +106,13 @@ export class Dashboard implements OnInit {
       const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
       if (saved) {
         const fullName = String(saved.fullName || saved.email || 'User').trim();
+        const role = String(saved.role || 'Administrator');
         this.userName = fullName;
         this.firstName = fullName.split(' ')[0] || 'User';
-        this.userRole = String(saved.role || 'User');
+        this.userRole = role;
         this.userAvatar = this.buildInitials(fullName);
+        this.selectedDemoRole =
+          role === 'Planner' ? 'planner' : role === 'Field Staff' ? 'staff' : 'admin';
       }
     } catch {
       // Invalid saved session
