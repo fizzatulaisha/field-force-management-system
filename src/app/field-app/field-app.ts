@@ -3,17 +3,22 @@ import {
   ElementRef,
   ViewChild,
   Output,
-  EventEmitter
+  EventEmitter,
+  OnInit,
+  OnDestroy,
+  ChangeDetectorRef
 } from '@angular/core';
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { ApiService } from '../services/api.service';
 import { ReportApiService } from '../services/report-api.service';
 import {
   OfflineQueueService,
   ReportPayload
 } from '../services/offline-queue.service';
+import { OfflineSyncService } from '../services/offline-sync.service';
 import { RequestIdService } from '../services/request-id.service';
 
 interface FieldJob {
@@ -38,59 +43,22 @@ interface FieldJob {
   templateUrl: './field-app.html',
   styleUrl: './field-app.css'
 })
-export class FieldApp {
-
+export class FieldApp implements OnInit, OnDestroy {
   @Output() logout = new EventEmitter<void>();
 
   @ViewChild('signatureCanvas')
   signatureCanvas!: ElementRef<HTMLCanvasElement>;
 
-  staffName = 'Maya Reed';
+  staffName = 'Field Staff';
   staffRole = 'Field Technician';
 
   isOnDuty = false;
+  state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
+  loadError = '';
+  pendingQueueCount = 0;
+  lastLocationPing: string | null = null;
 
-  jobs: FieldJob[] = [
-    {
-      id: 'J-1001',
-      title: 'HVAC Inspection',
-      customer: 'Westbridge Properties',
-      address: '14 Canal Road, Westbridge Tower',
-      contact: 'Hannah Cole',
-      phone: '+00 555 0201',
-      description: 'Inspect the HVAC system and check cooling performance.',
-      date: 'Today',
-      time: '08:00 – 10:00',
-      priority: 'High',
-      status: 'Assigned'
-    },
-    {
-      id: 'J-1004',
-      title: 'Fire Panel Maintenance',
-      customer: 'Harbor Medical Group',
-      address: '90 Garden Avenue, Harbor Medical Centre',
-      contact: 'Dr. Irfan Malik',
-      phone: '+00 555 0202',
-      description: 'Inspect the fire panel and verify its operational status.',
-      date: 'Today',
-      time: '11:00 – 13:00',
-      priority: 'Medium',
-      status: 'Assigned'
-    },
-    {
-      id: 'J-1006',
-      title: 'Access Control Inspection',
-      customer: 'Meridian Retail',
-      address: '72 Ring Road, Meridian Outlet',
-      contact: 'Sofia Alvarez',
-      phone: '+00 555 0203',
-      description: 'Check access control equipment and report any issues.',
-      date: 'Today',
-      time: '14:00 – 16:00',
-      priority: 'Low',
-      status: 'Assigned'
-    }
-  ];
+  jobs: FieldJob[] = [];
 
   selectedJob: FieldJob | null = null;
 
@@ -115,18 +83,140 @@ export class FieldApp {
   lastY = 0;
 
   isSubmittingReport = false;
+  isSyncingQueue = false;
 
   successMessage = '';
   errorMessage = '';
 
+  private locationTimer: ReturnType<typeof setInterval> | null = null;
+
   constructor(
+    private apiService: ApiService,
     private reportApi: ReportApiService,
     private offlineQueue: OfflineQueueService,
-    private requestIdService: RequestIdService
+    private offlineSync: OfflineSyncService,
+    private requestIdService: RequestIdService,
+    private cdr: ChangeDetectorRef
   ) {}
 
-  // LOGOUT METHOD
+  ngOnInit(): void {
+    this.loadSessionProfile();
+    this.loadAssignedJobs();
+    void this.refreshQueueCount();
+  }
+
+  ngOnDestroy(): void {
+    this.stopLocationPing();
+  }
+
+  private loadSessionProfile(): void {
+    try {
+      const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
+      if (saved) {
+        this.staffName = String(saved.fullName || saved.email || 'Field Staff');
+        this.staffRole = String(saved.role || 'Field Technician');
+      }
+    } catch {
+      // Ignore malformed session
+    }
+  }
+
+  loadAssignedJobs(): void {
+    this.state = 'loading';
+    this.loadError = '';
+
+    this.apiService.getJobs().subscribe({
+      next: (res) => {
+        const list = Array.isArray(res)
+          ? res
+          : Array.isArray((res as any)?.items)
+          ? (res as any).items
+          : Array.isArray((res as any)?.data)
+          ? (res as any).data
+          : [];
+
+        this.jobs = list.map((raw: any, idx: number) => {
+          const statusVal = String(raw?.status || 'Assigned');
+          const normalizedStatus: FieldJob['status'] =
+            statusVal === 'Started' || statusVal === 'Completed' || statusVal === 'Failed'
+              ? statusVal
+              : 'Assigned';
+
+          return {
+            id: `J-${raw?.id ?? raw?.jobId ?? idx + 1}`,
+            title: String(raw?.title || 'Untitled job'),
+            customer: String(raw?.customerName ?? raw?.customer?.name ?? raw?.customer ?? '—'),
+            address: String(raw?.siteAddress ?? raw?.site?.address ?? raw?.address ?? '—'),
+            contact: String(raw?.contactName ?? '—'),
+            phone: String(raw?.contactPhone ?? '—'),
+            description: String(raw?.description ?? 'Assigned field task.'),
+            date: String(raw?.date ?? 'Today'),
+            time: String(raw?.timeSlot ?? raw?.time ?? '—'),
+            priority: String(raw?.priority ?? 'Normal'),
+            status: normalizedStatus
+          };
+        });
+
+        this.state = this.jobs.length > 0 ? 'ready' : 'empty';
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.jobs = [];
+        this.state = 'error';
+        this.loadError = 'Unable to load assigned jobs from backend.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  async refreshQueueCount(): Promise<void> {
+    try {
+      const pending = await this.offlineQueue.getPendingRequests();
+      this.pendingQueueCount = Array.isArray(pending) ? pending.length : 0;
+      this.cdr.detectChanges();
+    } catch {
+      this.pendingQueueCount = 0;
+    }
+  }
+
+  async syncOfflineQueue(): Promise<void> {
+    if (this.isSyncingQueue) return;
+    this.isSyncingQueue = true;
+    try {
+      await this.offlineSync.syncPendingReports();
+      await this.refreshQueueCount();
+      this.showSuccess('Offline queue sync completed.');
+    } finally {
+      this.isSyncingQueue = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  private startLocationPing(): void {
+    this.stopLocationPing();
+    this.recordLocationPing();
+    this.locationTimer = setInterval(() => {
+      if (this.isOnDuty) {
+        this.recordLocationPing();
+      }
+    }, 30000);
+  }
+
+  private stopLocationPing(): void {
+    if (this.locationTimer) {
+      clearInterval(this.locationTimer);
+      this.locationTimer = null;
+    }
+  }
+
+  private recordLocationPing(): void {
+    if (!this.isOnDuty) return;
+    this.lastLocationPing = new Date().toLocaleTimeString();
+    this.cdr.detectChanges();
+  }
+
   logoutUser(): void {
+    this.stopLocationPing();
     this.logout.emit();
   }
 
@@ -224,7 +314,6 @@ export class FieldApp {
     this.showSuccess('Job marked as failed.');
   }
 
-  // OPEN REPORT MODAL
   openReport(job: FieldJob) {
     this.selectedJob = job;
     this.reportNotes = '';
@@ -243,7 +332,6 @@ export class FieldApp {
     setTimeout(() => this.prepareSignatureCanvas(), 100);
   }
 
-  // CLOSE REPORT MODAL
   closeReportModal() {
     this.showReportModal = false;
     this.selectedJob = null;
@@ -259,14 +347,11 @@ export class FieldApp {
     };
   }
 
-  // PHOTO UPLOAD
   onPhotosSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-
     if (!input.files) return;
 
     const files = Array.from(input.files);
-
     this.selectedPhotos = [
       ...this.selectedPhotos,
       ...files.filter(file => file.type.startsWith('image/'))
@@ -283,13 +368,11 @@ export class FieldApp {
     this.selectedPhotos.splice(index, 1);
   }
 
-  // PREPARE SIGNATURE CANVAS
   prepareSignatureCanvas() {
     if (!this.signatureCanvas) return;
 
     const canvas = this.signatureCanvas.nativeElement;
     const context = canvas.getContext('2d');
-
     if (!context) return;
 
     const rect = canvas.getBoundingClientRect();
@@ -305,7 +388,6 @@ export class FieldApp {
     context.strokeStyle = '#176b5b';
   }
 
-  // START SIGNATURE DRAWING
   startDrawing(event: PointerEvent) {
     if (!this.signatureCanvas) return;
 
@@ -319,17 +401,14 @@ export class FieldApp {
     canvas.setPointerCapture(event.pointerId);
   }
 
-  // DRAW SIGNATURE
   drawSignature(event: PointerEvent) {
     if (!this.isDrawing || !this.signatureCanvas) return;
 
     const canvas = this.signatureCanvas.nativeElement;
     const context = canvas.getContext('2d');
-
     if (!context) return;
 
     const rect = canvas.getBoundingClientRect();
-
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
 
@@ -349,13 +428,11 @@ export class FieldApp {
     this.isDrawing = false;
   }
 
-  // CLEAR SIGNATURE
   clearSignature() {
     if (!this.signatureCanvas) return;
 
     const canvas = this.signatureCanvas.nativeElement;
     const context = canvas.getContext('2d');
-
     if (!context) return;
 
     context.clearRect(0, 0, canvas.width, canvas.height);
@@ -369,9 +446,7 @@ export class FieldApp {
 
   private resolveSubmittedBy(): number {
     try {
-      const saved = JSON.parse(
-        localStorage.getItem('fieldflow_session') || 'null'
-      );
+      const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
       const id = Number(saved?.userId ?? saved?.id ?? 1);
       return Number.isFinite(id) && id > 0 ? id : 1;
     } catch {
@@ -386,24 +461,15 @@ export class FieldApp {
     return this.signatureCanvas.nativeElement.toDataURL('image/png');
   }
 
-  // SUBMIT REPORT WITH VALIDATION + OFFLINE QUEUE
   async submitReport(): Promise<void> {
     if (!this.selectedJob || this.selectedJob.status !== 'Started' || this.isSubmittingReport) {
       return;
     }
 
     this.reportErrors = {
-      notes: this.reportNotes.trim()
-        ? ''
-        : 'Please enter your job report notes.',
-
-      photos: this.selectedPhotos.length > 0
-        ? ''
-        : 'Please upload at least one photo.',
-
-      signature: this.signatureDrawn
-        ? ''
-        : 'Please capture the customer signature.'
+      notes: this.reportNotes.trim() ? '' : 'Please enter your job report notes.',
+      photos: this.selectedPhotos.length > 0 ? '' : 'Please upload at least one photo.',
+      signature: this.signatureDrawn ? '' : 'Please capture the customer signature.'
     };
 
     if (
@@ -433,6 +499,7 @@ export class FieldApp {
           payload,
           createdAt: Date.now()
         });
+        await this.refreshQueueCount();
 
         job.status = 'Completed';
         this.closeReportModal();
@@ -450,22 +517,25 @@ export class FieldApp {
         payload,
         createdAt: Date.now()
       });
+      await this.refreshQueueCount();
 
       job.status = 'Completed';
       this.closeReportModal();
       this.showSuccess('Server unreachable: report queued in IndexedDB for retry.');
     } finally {
       this.isSubmittingReport = false;
+      this.cdr.detectChanges();
     }
   }
 
-  // DUTY TOGGLE
   toggleDuty() {
     this.isOnDuty = !this.isOnDuty;
 
     if (this.isOnDuty) {
-      this.showSuccess('You are now on duty.');
+      this.startLocationPing();
+      this.showSuccess('You are now on duty. Location updates active.');
     } else {
+      this.stopLocationPing();
       this.showSuccess('You are now off duty. Location updates stopped.');
     }
   }
@@ -476,6 +546,7 @@ export class FieldApp {
 
     setTimeout(() => {
       this.successMessage = '';
+      this.cdr.detectChanges();
     }, 3500);
   }
 
@@ -485,6 +556,7 @@ export class FieldApp {
 
     setTimeout(() => {
       this.errorMessage = '';
+      this.cdr.detectChanges();
     }, 3500);
   }
 
