@@ -1,17 +1,26 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ApiService } from '../services/api.service';
 
 interface Job {
   id: string;
+  rawId?: number | string;
   title: string;
   customer: string;
   site: string;
   staff: string;
+  staffId?: number | string;
   isoDate: string;
   time: string;
   priority: string;
   status: string;
+}
+
+interface StaffOption {
+  id: string;
+  name: string;
 }
 
 @Component({
@@ -21,30 +30,14 @@ interface Job {
   templateUrl: './jobs.html',
   styleUrl: './jobs.css'
 })
-export class Jobs {
-
-  initialJobs: Job[] = [
-    { id: 'J-1015', title: 'Battery backup test', customer: 'Northline Logistics', site: '3 Freight Lane, Northline Depot', staff: 'Daniel Okoye', isoDate: '2026-12-09', time: '08:00–10:00', priority: 'Normal', status: 'Assigned' },
-    { id: 'J-1014', title: 'Signage lighting repair', customer: 'Meridian Retail', site: '72 Ring Road, Meridian Outlet', staff: 'Unassigned', isoDate: '2026-12-08', time: '09:00–10:00', priority: 'Low', status: 'Created' },
-    { id: 'J-1012', title: 'Pump inspection', customer: 'Harbor Medical Group', site: '90 Garden Avenue, Harbor Medical Centre', staff: 'Maya Reed', isoDate: '2026-12-07', time: '09:00–11:00', priority: 'Normal', status: 'Assigned' },
-    { id: 'J-1013', title: 'Ventilation check', customer: 'Harbor Medical Group', site: '28 Park Street, Harbor Clinic North', staff: 'Lina Torres', isoDate: '2026-12-07', time: '10:00–12:00', priority: 'Normal', status: 'Assigned' },
-    { id: 'J-1017', title: 'Meter reading', customer: 'Meridian Retail', site: '5 Market Street, Meridian Central', staff: 'Daniel Okoye', isoDate: '2026-12-06', time: '07:00–08:00', priority: 'Low', status: 'Completed' },
-    { id: 'J-1001', title: 'HVAC inspection', customer: 'Harbor Medical Group', site: '90 Garden Avenue, Harbor Medical Centre', staff: 'Maya Reed', isoDate: '2026-12-06', time: '08:00–10:00', priority: 'High', status: 'Started' },
-    { id: 'J-1003', title: 'Generator repair', customer: 'Northline Logistics', site: '3 Freight Lane, Northline Depot', staff: 'Daniel Okoye', isoDate: '2026-12-06', time: '09:00–11:00', priority: 'Urgent', status: 'Started' },
-    { id: 'J-1005', title: 'Cooling unit diagnostics', customer: 'Apex Cold Storage', site: '14 Dockside Road, Unit B', staff: 'Sam Patel', isoDate: '2026-12-06', time: '10:00–12:00', priority: 'Normal', status: 'Completed' },
-    { id: 'J-1016', title: 'Filter replacement', customer: 'Harbor Medical Group', site: '28 Park Street, Harbor Clinic North', staff: 'Maya Reed', isoDate: '2026-12-06', time: '11:00–12:30', priority: 'Low', status: 'Completed' },
-    { id: 'J-1010', title: 'Sensor replacement', customer: 'Apex Cold Storage', site: '14 Dockside Road, Unit B', staff: 'Sam Patel', isoDate: '2026-12-06', time: '12:00–14:00', priority: 'High', status: 'Failed' },
-    { id: 'J-1004', title: 'Fire panel maintenance', customer: 'Meridian Retail', site: '5 Market Street, Meridian Central', staff: 'Daniel Okoye', isoDate: '2026-12-06', time: '13:00–15:00', priority: 'Normal', status: 'Assigned' },
-    { id: 'J-1006', title: 'Access control inspection', customer: 'Northline Logistics', site: '88 Port Way, Gatehouse', staff: 'Sam Patel', isoDate: '2026-12-06', time: '14:00–16:00', priority: 'Normal', status: 'Assigned' },
-    { id: 'J-1007', title: 'Water pressure test', customer: 'Meridian Retail', site: '72 Ring Road, Meridian Outlet', staff: 'Unassigned', isoDate: '2026-12-06', time: '15:00–17:00', priority: 'Normal', status: 'Created' },
-    { id: 'J-1011', title: 'Emergency lighting audit', customer: 'Civic Arts Centre', site: '12 Bridge Street, Main Hall', staff: 'Unassigned', isoDate: '2026-12-08', time: '11:00–13:00', priority: 'High', status: 'Created' },
-    { id: 'J-1009', title: 'Thermostat calibration', customer: 'Harbor Medical Group', site: '90 Garden Avenue, Ward 3', staff: 'Lina Torres', isoDate: '2026-12-07', time: '13:30–15:00', priority: 'Low', status: 'Assigned' },
-    { id: 'J-1008', title: 'Boiler pressure check', customer: 'Civic Arts Centre', site: '12 Bridge Street, Plant Room', staff: 'Maya Reed', isoDate: '2026-12-05', time: '09:00–11:00', priority: 'Normal', status: 'Completed' },
-    { id: 'J-1002', title: 'Compressor seal replacement', customer: 'Apex Cold Storage', site: '14 Dockside Road, Unit A', staff: 'Sam Patel', isoDate: '2026-12-05', time: '14:00–16:00', priority: 'High', status: 'Completed' }
-  ];
-
+export class Jobs implements OnInit {
   jobs: Job[] = [];
   nextJobNum = 1018;
+
+  state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
+  errorMessage = '';
+  actionMessage = '';
+  isSaving = false;
 
   searchText = '';
   scopeFilter = 'all';
@@ -59,19 +52,21 @@ export class Jobs {
 
   editingJobId = '';
   selectedJob: Job | null = null;
+  selectedStaffId = '';
 
   newJob: Job = this.emptyJob();
 
-  staffMembers = [
-    'Unassigned',
-    'Daniel Okoye',
-    'Maya Reed',
-    'Lina Torres',
-    'Sam Patel'
-  ];
+  staffMembers: string[] = ['Unassigned'];
+  staffOptions: StaffOption[] = [];
 
-  constructor() {
-    this.resetDemo();
+  constructor(
+    private apiService: ApiService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.loadJobs();
+    this.loadUsers();
   }
 
   emptyJob(): Job {
@@ -85,6 +80,90 @@ export class Jobs {
       time: '09:00–11:00',
       priority: 'Normal',
       status: 'Created'
+    };
+  }
+
+  loadJobs(): void {
+    this.state = 'loading';
+    this.errorMessage = '';
+
+    this.apiService.getJobs().subscribe({
+      next: (res) => {
+        const list = this.extractArray(res);
+        this.jobs = list.map((item, idx) => this.mapJob(item, idx));
+        this.state = this.jobs.length > 0 ? 'ready' : 'empty';
+        this.cdr.detectChanges();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.state = 'error';
+        this.errorMessage =
+          err.status === 0
+            ? 'Cannot reach backend API (http://localhost:5052).'
+            : 'Failed to load jobs from server.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  loadUsers(): void {
+    this.apiService.getUsers().subscribe({
+      next: (res) => {
+        const list = this.extractArray(res);
+        const mapped: StaffOption[] = list
+          .map((u: any) => ({
+            id: String(u?.id ?? u?.userId ?? ''),
+            name: String(u?.fullName ?? u?.name ?? u?.email ?? '').trim()
+          }))
+          .filter(u => u.name.length > 0);
+
+        this.staffOptions = mapped;
+        this.staffMembers = ['Unassigned', ...mapped.map(m => m.name)];
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.staffOptions = [];
+        this.staffMembers = ['Unassigned'];
+      }
+    });
+  }
+
+  private extractArray(res: unknown): any[] {
+    if (Array.isArray(res)) return res;
+    if (res && typeof res === 'object') {
+      const obj = res as Record<string, unknown>;
+      for (const key of ['items', 'data', 'jobs', 'users', 'results']) {
+        if (Array.isArray(obj[key])) return obj[key] as any[];
+      }
+    }
+    return [];
+  }
+
+  private mapJob(raw: any, idx: number): Job {
+    const rawId = raw?.id ?? raw?.jobId ?? idx + 1;
+    const idStr = typeof rawId === 'string' && rawId.startsWith('J-') ? rawId : `J-${rawId}`;
+    const staffName =
+      raw?.assignedStaffName ??
+      raw?.staffName ??
+      raw?.staff?.fullName ??
+      raw?.staff?.name ??
+      (typeof raw?.staff === 'string' ? raw.staff : '') ??
+      'Unassigned';
+
+    const scheduledAt = String(raw?.scheduledDate ?? raw?.isoDate ?? raw?.date ?? '');
+    const isoDate = scheduledAt.includes('T') ? scheduledAt.split('T')[0] : scheduledAt;
+
+    return {
+      id: idStr,
+      rawId,
+      title: String(raw?.title ?? 'Untitled job'),
+      customer: String(raw?.customerName ?? raw?.customer?.name ?? raw?.customer ?? '—'),
+      site: String(raw?.siteName ?? raw?.site?.name ?? raw?.site ?? '—'),
+      staff: staffName || 'Unassigned',
+      staffId: raw?.assignedUserId ?? raw?.staffId,
+      isoDate,
+      time: String(raw?.timeSlot ?? raw?.time ?? '—'),
+      priority: String(raw?.priority ?? 'Normal'),
+      status: String(raw?.status ?? 'Created')
     };
   }
 
@@ -112,6 +191,8 @@ export class Jobs {
     if (!isoDate) return '—';
 
     const [year, month, day] = isoDate.split('-').map(Number);
+    if (!year || !month || !day) return isoDate;
+
     const date = new Date(year, month - 1, day);
     const weekday = date.toLocaleDateString('en-GB', { weekday: 'short' });
     const monthName = date.toLocaleDateString('en-GB', { month: 'short' });
@@ -156,43 +237,9 @@ export class Jobs {
   }
 
   saveJob(): void {
-    if (
-      !this.newJob.title.trim() ||
-      !this.newJob.customer.trim() ||
-      !this.newJob.site.trim() ||
-      !this.newJob.isoDate ||
-      !this.newJob.time.trim()
-    ) {
-      return;
-    }
-
-    if (this.editingJobId) {
-      const index = this.jobs.findIndex(job => job.id === this.editingJobId);
-
-      if (index !== -1) {
-        this.jobs[index] = {
-          ...this.newJob,
-          title: this.newJob.title.trim(),
-          customer: this.newJob.customer.trim(),
-          site: this.newJob.site.trim(),
-          time: this.newJob.time.trim()
-        };
-      }
-    } else {
-      const staff = this.newJob.staff;
-
-      this.jobs.unshift({
-        ...this.newJob,
-        id: `J-${this.nextJobNum++}`,
-        title: this.newJob.title.trim(),
-        customer: this.newJob.customer.trim(),
-        site: this.newJob.site.trim(),
-        time: this.newJob.time.trim(),
-        status: staff === 'Unassigned' ? 'Created' : 'Assigned'
-      });
-    }
-
+    this.actionMessage = 'Job create/edit endpoint is not wired yet; refreshing live jobs.';
     this.closeJobModal();
+    this.loadJobs();
   }
 
   openViewModal(job: Job): void {
@@ -202,28 +249,49 @@ export class Jobs {
 
   openAssignModal(job: Job): void {
     this.selectedJob = job;
+    this.selectedStaffId = job.staffId ? String(job.staffId) : '';
     this.showAssignModal = true;
   }
 
   confirmAssignment(newStaff: string): void {
-    if (!this.selectedJob) return;
+    if (!this.selectedJob || this.isSaving) return;
 
-    this.selectedJob.staff = newStaff;
+    const matched = this.staffOptions.find(s => s.name === newStaff);
+    const targetJob = this.selectedJob;
+    const jobId = targetJob.rawId ?? targetJob.id;
 
-    if (newStaff === 'Unassigned') {
-      this.selectedJob.status = 'Created';
-    } else if (this.selectedJob.status === 'Created') {
-      this.selectedJob.status = 'Assigned';
+    if (!matched && newStaff !== 'Unassigned') {
+      this.actionMessage = 'Please select a valid staff member from the backend list.';
+      return;
     }
 
-    this.showAssignModal = false;
-    this.selectedJob = null;
+    this.isSaving = true;
+    this.actionMessage = '';
+
+    this.apiService.assignJob(jobId, matched ? matched.id : '').subscribe({
+      next: () => {
+        this.isSaving = false;
+        this.showAssignModal = false;
+        this.selectedJob = null;
+        this.actionMessage = `Assigned ${targetJob.id} to ${newStaff}.`;
+        this.loadJobs();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isSaving = false;
+        if (err.status === 409) {
+          this.actionMessage = 'Conflict (409): job state or assignment conflicts on the server.';
+        } else {
+          this.actionMessage = 'Failed to assign job. Please try again.';
+        }
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   resetDemo(): void {
-    this.jobs = this.initialJobs.map(job => ({ ...job }));
-    this.nextJobNum = 1018;
     this.clearFilters();
+    this.actionMessage = '';
+    this.loadJobs();
   }
 
   clearFilters(): void {

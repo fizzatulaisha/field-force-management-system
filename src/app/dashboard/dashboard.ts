@@ -1,15 +1,18 @@
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Jobs } from '../jobs/jobs';
 import { Schedule } from '../schedule/schedule';
 import { LiveMap } from '../live-map/live-map';
 import { Staff } from '../staff/staff';
 import { Customers } from '../customers/customers';
 import { Sites } from '../sites/sites';
+import { ApiService } from '../services/api.service';
 
 interface Job {
   id: string;
+  rawId?: number | string;
   title: string;
   staff: string;
   time: string;
@@ -32,10 +35,10 @@ interface Activity {
 export class Dashboard implements OnInit {
   @Output('logout') logoutEmitter = new EventEmitter<void>();
 
-  userName = 'Alex Morgan';
-  firstName = 'Alex';
+  userName = 'User';
+  firstName = 'User';
   userRole = 'Administrator';
-  userAvatar = 'AM';
+  userAvatar = 'U';
 
   activeTab = 'Dashboard';
   activeFilter: string | null = null;
@@ -49,126 +52,19 @@ export class Dashboard implements OnInit {
 
   nextJobNumber = 1018;
 
-  demoUsers: any = {
-    admin: {
-      name: 'Alex Morgan',
-      firstName: 'Alex',
-      initials: 'AM',
-      role: 'Administrator'
-    },
-    planner: {
-      name: 'Jordan Lee',
-      firstName: 'Jordan',
-      initials: 'JL',
-      role: 'Planner'
-    },
-    staff: {
-      name: 'Maya Reed',
-      firstName: 'Maya',
-      initials: 'MR',
-      role: 'Field Staff'
-    }
-  };
-
-  selectedDemoRole = 'admin';
-
-  initialJobs: Job[] = [
-    {
-      id: 'J-1017',
-      title: 'Meter reading',
-      staff: 'Daniel Okoye',
-      time: '07:00–08:00',
-      status: 'Completed'
-    },
-    {
-      id: 'J-1001',
-      title: 'HVAC inspection',
-      staff: 'Maya Reed',
-      time: '08:00–10:00',
-      status: 'Started'
-    },
-    {
-      id: 'J-1003',
-      title: 'Generator repair',
-      staff: 'Daniel Okoye',
-      time: '09:00–11:00',
-      status: 'Started'
-    },
-    {
-      id: 'J-1005',
-      title: 'Cooling unit diagnostics',
-      staff: 'Sam Patel',
-      time: '10:00–12:00',
-      status: 'Completed'
-    },
-    {
-      id: 'J-1004',
-      title: 'Fire panel maintenance',
-      staff: 'Daniel Okoye',
-      time: '13:00–15:00',
-      status: 'Assigned'
-    },
-    {
-      id: 'J-1006',
-      title: 'Access control inspection',
-      staff: 'Sam Patel',
-      time: '14:00–16:00',
-      status: 'Assigned'
-    },
-    {
-      id: 'J-1007',
-      title: 'Water pressure test',
-      staff: 'Unassigned',
-      time: '15:00–17:00',
-      status: 'Created'
-    }
-  ];
+  state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
+  errorMessage = '';
+  statusNotice = 'Job status updates (/api/jobs/{id}/status) and dashboard stats are pending on backend.';
 
   jobs: Job[] = [];
-
-  initialActivities: Activity[] = [
-    {
-      title: 'Job completed',
-      meta: 'J-1005 · Cooling unit diagnostics · Sam Patel',
-      time: '6 Dec, 16:18'
-    },
-    {
-      title: 'Job completed',
-      meta: 'J-1016 · Filter replacement · Maya Reed',
-      time: '6 Dec, 16:18'
-    },
-    {
-      title: 'Job completed',
-      meta: 'J-1017 · Meter reading · Daniel Okoye',
-      time: '6 Dec, 16:18'
-    },
-    {
-      title: 'Job marked as failed: Site access denied. Security desk had no authorisation.',
-      meta: 'J-1010 · Sensor replacement · Sam Patel',
-      time: '6 Dec, 15:48'
-    },
-    {
-      title: 'Job started',
-      meta: 'J-1001 · HVAC inspection · Maya Reed',
-      time: '6 Dec, 13:48'
-    },
-    {
-      title: 'Job started',
-      meta: 'J-1003 · Generator repair · Daniel Okoye',
-      time: '6 Dec, 13:48'
-    }
-  ];
-
   activities: Activity[] = [];
 
-  statusOrder = [
-    'Created',
-    'Assigned',
-    'Started',
-    'Completed'
-  ];
+  statusOrder = ['Created', 'Assigned', 'Started', 'Completed'];
 
-  // KPI COUNTS
+  constructor(
+    private apiService: ApiService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   get completedCount(): number {
     return this.jobs.filter(job => job.status === 'Completed').length;
@@ -186,84 +82,114 @@ export class Dashboard implements OnInit {
     return this.jobs.filter(job => job.staff === 'Unassigned').length;
   }
 
-  // FILTERED JOBS
-
   get filteredJobs(): Job[] {
     if (this.activeFilter === 'Completed' || this.activeFilter === 'Started') {
       return this.jobs.filter(job => job.status === this.activeFilter);
     }
-
     if (this.activeFilter === 'Unassigned') {
       return this.jobs.filter(job => job.staff === 'Unassigned');
     }
-
     if (this.activeFilter === 'Overdue') {
       return this.jobs.filter(job => job.status === 'Overdue');
     }
-
     return this.jobs;
   }
 
-  // INITIALIZATION
-
   ngOnInit(): void {
-    this.resetData();
+    this.loadSessionProfile();
+    this.loadDashboardJobs();
+  }
 
+  private loadSessionProfile(): void {
     try {
-      const saved = JSON.parse(
-        localStorage.getItem('fieldflow_session') || 'null'
-      );
-
+      const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
       if (saved) {
-        if (saved.role === 'Planner') {
-          this.applyUserProfile('planner');
-        } else if (saved.role === 'Field Staff') {
-          this.applyUserProfile('staff');
-        }
+        const fullName = String(saved.fullName || saved.email || 'User').trim();
+        this.userName = fullName;
+        this.firstName = fullName.split(' ')[0] || 'User';
+        this.userRole = String(saved.role || 'User');
+        this.userAvatar = this.buildInitials(fullName);
       }
     } catch {
       // Invalid saved session
     }
   }
 
-  // RESET DATA
+  private buildInitials(name: string): string {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase() || 'U';
+  }
+
+  loadDashboardJobs(): void {
+    this.state = 'loading';
+    this.errorMessage = '';
+
+    this.apiService.getJobs().subscribe({
+      next: (res) => {
+        const list = Array.isArray(res)
+          ? res
+          : Array.isArray((res as any)?.items)
+          ? (res as any).items
+          : Array.isArray((res as any)?.data)
+          ? (res as any).data
+          : [];
+
+        this.jobs = list.map((raw: any, idx: number) => ({
+          id: `J-${raw?.id ?? raw?.jobId ?? idx + 1}`,
+          rawId: raw?.id ?? raw?.jobId,
+          title: String(raw?.title ?? 'Untitled job'),
+          staff: String(
+            raw?.assignedStaffName ??
+              raw?.staffName ??
+              raw?.staff?.fullName ??
+              raw?.staff?.name ??
+              'Unassigned'
+          ),
+          time: String(raw?.timeSlot ?? raw?.time ?? '—'),
+          status: String(raw?.status ?? 'Created')
+        }));
+
+        this.activities = this.jobs.slice(0, 6).map(j => ({
+          title: `Job ${j.status.toLowerCase()}`,
+          meta: `${j.id} · ${j.title} · ${j.staff}`,
+          time: this.getCurrentTimestamp()
+        }));
+
+        this.state = this.jobs.length > 0 ? 'ready' : 'empty';
+        this.cdr.detectChanges();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.jobs = [];
+        this.activities = [];
+        this.state = 'error';
+        this.errorMessage =
+          err.status === 0
+            ? 'Cannot reach backend API (http://localhost:5052).'
+            : 'Unable to load dashboard jobs.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
   resetData(): void {
-    this.jobs = this.initialJobs.map(job => ({ ...job }));
-    this.activities = this.initialActivities.map(activity => ({ ...activity }));
     this.activeFilter = null;
-    this.nextJobNumber = 1018;
+    this.loadDashboardJobs();
   }
 
-  // USER PROFILE
-
-  applyUserProfile(role: string): void {
-    const user = this.demoUsers[role] || this.demoUsers.admin;
-
-    this.selectedDemoRole = role;
-    this.userName = user.name;
-    this.firstName = user.firstName;
-    this.userAvatar = user.initials;
-    this.userRole = user.role;
+  changeDemoRole(_role: string): void {
+    this.loadSessionProfile();
   }
-
-  changeDemoRole(role: string): void {
-    this.applyUserProfile(role);
-  }
-
-  // DEMO POPOVER
 
   toggleDemoPopover(): void {
     this.showDemoPopover = !this.showDemoPopover;
   }
 
-  // NAVIGATION
-
   selectTab(tab: string): void {
     this.activeTab = tab;
   }
-
-  // FILTERS
 
   setFilter(filter: string): void {
     this.activeFilter = this.activeFilter === filter ? null : filter;
@@ -273,47 +199,20 @@ export class Dashboard implements OnInit {
     this.activeFilter = null;
   }
 
-  // STATUS COLORS
-
   getStatusClass(status: string): string {
-    const classes: any = {
+    const classes: Record<string, string> = {
       Completed: 'status-completed',
       Started: 'status-started',
       Assigned: 'status-assigned',
       Created: 'status-created',
       Overdue: 'status-overdue'
     };
-
     return classes[status] || 'status-created';
   }
 
-  // UPDATE JOB STATUS
-
-  advanceJobStatus(job: Job): void {
-    const currentIndex = this.statusOrder.indexOf(job.status);
-
-    if (currentIndex === -1 || currentIndex === this.statusOrder.length - 1) {
-      return;
-    }
-
-    const nextStatus = this.statusOrder[currentIndex + 1];
-    job.status = nextStatus;
-
-    const verbMap: any = {
-      Created: 'Job created',
-      Assigned: 'Job assigned',
-      Started: 'Job started',
-      Completed: 'Job completed'
-    };
-
-    this.activities.unshift({
-      title: verbMap[nextStatus],
-      meta: `${job.id} · ${job.title} · ${job.staff}`,
-      time: this.getCurrentTimestamp()
-    });
+  advanceJobStatus(_job: Job): void {
+    this.statusNotice = 'Status update endpoint (/api/jobs/{id}/status) is not available on backend yet.';
   }
-
-  // CURRENT TIMESTAMP
 
   getCurrentTimestamp(): string {
     const now = new Date();
@@ -321,11 +220,8 @@ export class Dashboard implements OnInit {
     const minutes = String(now.getMinutes()).padStart(2, '0');
     const day = now.getDate();
     const month = now.toLocaleString('en-US', { month: 'short' });
-
     return `${day} ${month}, ${hours}:${minutes}`;
   }
-
-  // CREATE JOB MODAL
 
   openCreateModal(): void {
     this.showCreateModal = true;
@@ -338,46 +234,16 @@ export class Dashboard implements OnInit {
     this.newJobTime = '16:00–18:00';
   }
 
-  // CREATE JOB
-
   createJob(): void {
-    const title = this.newJobTitle.trim();
-    const staff = this.newJobStaff;
-    const time = this.newJobTime.trim();
-
-    if (!title || !time) {
-      return;
-    }
-
-    const newId = `J-${this.nextJobNumber++}`;
-    const status = staff === 'Unassigned' ? 'Created' : 'Assigned';
-
-    this.jobs.push({
-      id: newId,
-      title,
-      staff,
-      time,
-      status
-    });
-
-    this.activities.unshift({
-      title: status === 'Assigned' ? 'Job assigned' : 'Job created',
-      meta: `${newId} · ${title} · ${staff}`,
-      time: this.getCurrentTimestamp()
-    });
-
+    this.statusNotice = 'Create job endpoint is not wired yet; refreshing live jobs.';
     this.closeCreateModal();
+    this.loadDashboardJobs();
   }
-
-  // RESET DEMONSTRATION
 
   resetDemo(): void {
-    this.resetData();
-    this.applyUserProfile('admin');
     this.showDemoPopover = false;
+    this.resetData();
   }
-
-  // LOGOUT
 
   logout(): void {
     localStorage.removeItem('fieldflow_session');
