@@ -36,9 +36,9 @@ export class Sites implements OnInit {
 
   fieldErrors: { [key: string]: string } = {};
 
-  newSite = this.emptySite();
-
   customers: string[] = [];
+
+  newSite = this.emptySite();
 
   constructor(
     private apiService: ApiService,
@@ -89,7 +89,7 @@ export class Sites implements OnInit {
           .map((c: any) => String(c?.name ?? c?.companyName ?? '').trim())
           .filter(Boolean);
         if (this.customers.length > 0 && !this.newSite.customer) {
-          this.newSite.customer = this.customers[0];
+          this.newSite = { ...this.newSite, customer: this.customers[0] };
         }
         this.cdr.detectChanges();
       },
@@ -113,7 +113,7 @@ export class Sites implements OnInit {
   emptySite() {
     return {
       address: '',
-      customer: this.customers[0] || '',
+      customer: this.customers?.[0] || '',
       lat: '31.5204',
       lng: '74.3587',
       notes: ''
