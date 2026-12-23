@@ -1,6 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ApiService } from '../services/api.service';
 
 interface Customer {
   id: string;
@@ -19,56 +21,13 @@ interface Customer {
   templateUrl: './customers.html',
   styleUrl: './customers.css'
 })
-export class Customers {
-
-  initialCustomers: Customer[] = [
-    {
-      id: 'C-01',
-      name: 'Westbridge Properties',
-      contact: 'Hannah Cole',
-      phone: '+00 555 0201',
-      email: 'hannah@westbridge.demo',
-      sites: 1,
-      siteList: ['14 Bridge Plaza, Westbridge Tower']
-    },
-    {
-      id: 'C-02',
-      name: 'Harbor Medical Group',
-      contact: 'Dr. Irfan Malik',
-      phone: '+00 555 0202',
-      email: 'facilities@harbor.demo',
-      sites: 2,
-      siteList: [
-        '90 Garden Avenue, Harbor Medical Centre',
-        '28 Park Street, Harbor Clinic North'
-      ]
-    },
-    {
-      id: 'C-03',
-      name: 'Meridian Retail',
-      contact: 'Sofia Alvarez',
-      phone: '+00 555 0203',
-      email: 'sofia@meridian.demo',
-      sites: 2,
-      siteList: [
-        '72 Ring Road, Meridian Outlet',
-        '5 Market Street, Meridian Central'
-      ]
-    },
-    {
-      id: 'C-04',
-      name: 'Northline Logistics',
-      contact: 'Ben Carter',
-      phone: '+00 555 0204',
-      email: 'ops@northline.demo',
-      sites: 1,
-      siteList: ['3 Freight Lane, Northline Depot']
-    }
-  ];
-
+export class Customers implements OnInit {
   customers: Customer[] = [];
-  nextCustomerNum = 5;
+  nextCustomerNum = 1;
   searchText = '';
+
+  state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
+  errorMessage = '';
 
   showCustomerFormModal = false;
   showViewCustomerModal = false;
@@ -80,8 +39,58 @@ export class Customers {
 
   fieldErrors: { [key: string]: string } = {};
 
-  constructor() {
-    this.resetDemo();
+  constructor(
+    private apiService: ApiService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.loadCustomers();
+  }
+
+  loadCustomers(): void {
+    this.state = 'loading';
+    this.errorMessage = '';
+
+    this.apiService.getCustomers().subscribe({
+      next: (res) => {
+        const list = this.extractArray(res);
+        this.customers = list.map((raw: any, idx: number) => ({
+          id: String(raw?.id ?? `C-${String(idx + 1).padStart(2, '0')}`),
+          name: String(raw?.name ?? raw?.companyName ?? 'Unnamed customer'),
+          contact: String(raw?.contactName ?? raw?.contact ?? '—'),
+          phone: String(raw?.phone ?? '—'),
+          email: String(raw?.email ?? '—'),
+          sites: Array.isArray(raw?.sites) ? raw.sites.length : Number(raw?.sitesCount ?? raw?.sites ?? 0),
+          siteList: Array.isArray(raw?.sites)
+            ? raw.sites.map((s: any) => String(s?.address ?? s?.name ?? s))
+            : []
+        }));
+        this.nextCustomerNum = this.customers.length + 1;
+        this.state = this.customers.length > 0 ? 'ready' : 'empty';
+        this.cdr.detectChanges();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.customers = [];
+        this.state = 'error';
+        this.errorMessage =
+          err.status === 0
+            ? 'Cannot reach backend API (http://localhost:5052).'
+            : 'Failed to load customers from server.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  private extractArray(res: unknown): any[] {
+    if (Array.isArray(res)) return res;
+    if (res && typeof res === 'object') {
+      const obj = res as Record<string, unknown>;
+      for (const key of ['items', 'data', 'customers', 'results']) {
+        if (Array.isArray(obj[key])) return obj[key] as any[];
+      }
+    }
+    return [];
   }
 
   emptyCustomer() {
@@ -178,10 +187,7 @@ export class Customers {
     }
 
     if (this.editingCustomerId) {
-      const customer = this.customers.find(
-        c => c.id === this.editingCustomerId
-      );
-
+      const customer = this.customers.find(c => c.id === this.editingCustomerId);
       if (customer) {
         customer.name = name;
         customer.contact = contact;
@@ -191,7 +197,6 @@ export class Customers {
       }
     } else {
       const newId = `C-${String(this.nextCustomerNum++).padStart(2, '0')}`;
-
       this.customers.push({
         id: newId,
         name,
@@ -201,6 +206,7 @@ export class Customers {
         sites,
         siteList: sites > 0 ? [`Primary site — ${name}`] : []
       });
+      this.state = 'ready';
     }
 
     this.closeCustomerFormModal();
@@ -229,15 +235,9 @@ export class Customers {
   }
 
   resetDemo() {
-    this.customers = this.initialCustomers.map(customer => ({
-      ...customer,
-      siteList: [...customer.siteList]
-    }));
-
-    this.nextCustomerNum = 5;
     this.searchText = '';
-
     this.closeCustomerFormModal();
     this.closeViewCustomerModal();
+    this.loadCustomers();
   }
 }

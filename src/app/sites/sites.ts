@@ -1,7 +1,8 @@
-
-import { Component } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ApiService } from '../services/api.service';
 
 interface Site {
   id: string;
@@ -19,63 +20,13 @@ interface Site {
   templateUrl: './sites.html',
   styleUrl: './sites.css'
 })
-export class Sites {
-
-  initialSites: Site[] = [
-    {
-      id: 'ST-01',
-      address: '14 Canal Road, Westbridge Tower',
-      customer: 'Westbridge Properties',
-      lat: '31.5262',
-      lng: '74.3481',
-      notes: 'Check in at ground-floor reception desk.'
-    },
-    {
-      id: 'ST-02',
-      address: '90 Garden Avenue, Harbor Medical Centre',
-      customer: 'Harbor Medical Group',
-      lat: '31.5120',
-      lng: '74.3702',
-      notes: 'Service entrance located on the east side.'
-    },
-    {
-      id: 'ST-03',
-      address: '5 Market Street, Meridian Plaza',
-      customer: 'Meridian Retail',
-      lat: '31.5348',
-      lng: '74.3655',
-      notes: 'Loading bay open 07:00–19:00.'
-    },
-    {
-      id: 'ST-04',
-      address: '72 Ring Road, Meridian Outlet',
-      customer: 'Meridian Retail',
-      lat: '31.5035',
-      lng: '74.3519',
-      notes: 'Contact store manager on arrival.'
-    },
-    {
-      id: 'ST-05',
-      address: '3 Freight Lane, Northline Depot',
-      customer: 'Northline Logistics',
-      lat: '31.5190',
-      lng: '74.3340',
-      notes: 'Hi-vis vest required inside yard.'
-    },
-    {
-      id: 'ST-06',
-      address: '28 Park Street, Harbor Clinic North',
-      customer: 'Harbor Medical Group',
-      lat: '31.5290',
-      lng: '74.3790',
-      notes: 'Plant room access key held at reception.'
-    }
-  ];
-
+export class Sites implements OnInit {
   sites: Site[] = [];
-
-  nextSiteNum = 7;
+  nextSiteNum = 1;
   searchText = '';
+
+  state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
+  errorMessage = '';
 
   showSiteFormModal = false;
   showViewSiteModal = false;
@@ -87,21 +38,82 @@ export class Sites {
 
   newSite = this.emptySite();
 
-  customers = [
-    'Westbridge Properties',
-    'Harbor Medical Group',
-    'Meridian Retail',
-    'Northline Logistics'
-  ];
+  customers: string[] = [];
 
-  constructor() {
-    this.resetDemo();
+  constructor(
+    private apiService: ApiService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.loadSites();
+    this.loadCustomerNames();
+  }
+
+  loadSites(): void {
+    this.state = 'loading';
+    this.errorMessage = '';
+
+    this.apiService.getSites().subscribe({
+      next: (res) => {
+        const list = this.extractArray(res);
+        this.sites = list.map((raw: any, idx: number) => ({
+          id: String(raw?.id ?? `ST-${String(idx + 1).padStart(2, '0')}`),
+          address: String(raw?.address ?? raw?.name ?? 'Unnamed site'),
+          customer: String(raw?.customerName ?? raw?.customer?.name ?? raw?.customer ?? '—'),
+          lat: raw?.lat !== undefined && raw?.lat !== null ? String(raw.lat) : '0.0000',
+          lng: raw?.lng !== undefined && raw?.lng !== null ? String(raw.lng) : '0.0000',
+          notes: String(raw?.notes ?? 'Standard site access.')
+        }));
+        this.nextSiteNum = this.sites.length + 1;
+        this.state = this.sites.length > 0 ? 'ready' : 'empty';
+        this.cdr.detectChanges();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.sites = [];
+        this.state = 'error';
+        this.errorMessage =
+          err.status === 0
+            ? 'Cannot reach backend API (http://localhost:5052).'
+            : 'Failed to load sites from server.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  loadCustomerNames(): void {
+    this.apiService.getCustomers().subscribe({
+      next: (res) => {
+        const list = this.extractArray(res);
+        this.customers = list
+          .map((c: any) => String(c?.name ?? c?.companyName ?? '').trim())
+          .filter(Boolean);
+        if (this.customers.length > 0 && !this.newSite.customer) {
+          this.newSite.customer = this.customers[0];
+        }
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.customers = [];
+      }
+    });
+  }
+
+  private extractArray(res: unknown): any[] {
+    if (Array.isArray(res)) return res;
+    if (res && typeof res === 'object') {
+      const obj = res as Record<string, unknown>;
+      for (const key of ['items', 'data', 'sites', 'customers', 'results']) {
+        if (Array.isArray(obj[key])) return obj[key] as any[];
+      }
+    }
+    return [];
   }
 
   emptySite() {
     return {
       address: '',
-      customer: 'Westbridge Properties',
+      customer: this.customers[0] || '',
       lat: '31.5204',
       lng: '74.3587',
       notes: ''
@@ -177,13 +189,21 @@ export class Sites {
       this.fieldErrors['customer'] = 'Please select a customer.';
     }
 
-    if (this.newSite.lat === '' || !Number.isFinite(latValue) ||
-        latValue < -90 || latValue > 90) {
+    if (
+      this.newSite.lat === '' ||
+      !Number.isFinite(latValue) ||
+      latValue < -90 ||
+      latValue > 90
+    ) {
       this.fieldErrors['lat'] = 'Enter a valid latitude between -90 and 90.';
     }
 
-    if (this.newSite.lng === '' || !Number.isFinite(lngValue) ||
-        lngValue < -180 || lngValue > 180) {
+    if (
+      this.newSite.lng === '' ||
+      !Number.isFinite(lngValue) ||
+      lngValue < -180 ||
+      lngValue > 180
+    ) {
       this.fieldErrors['lng'] = 'Enter a valid longitude between -180 and 180.';
     }
 
@@ -194,7 +214,6 @@ export class Sites {
 
     if (this.editingSiteId) {
       const site = this.sites.find(s => s.id === this.editingSiteId);
-
       if (site) {
         site.address = address;
         site.customer = customer;
@@ -204,7 +223,6 @@ export class Sites {
       }
     } else {
       const newId = `ST-${String(this.nextSiteNum++).padStart(2, '0')}`;
-
       this.sites.push({
         id: newId,
         address,
@@ -213,6 +231,7 @@ export class Sites {
         lng,
         notes
       });
+      this.state = 'ready';
     }
 
     this.closeSiteFormModal();
@@ -241,12 +260,9 @@ export class Sites {
   }
 
   resetDemo() {
-    this.sites = this.initialSites.map(site => ({ ...site }));
-    this.nextSiteNum = 7;
     this.searchText = '';
-
     this.closeSiteFormModal();
     this.closeViewSiteModal();
+    this.loadSites();
   }
-
 }

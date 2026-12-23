@@ -1,6 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ApiService } from '../services/api.service';
 
 interface StaffMember {
   id: string;
@@ -19,84 +21,74 @@ interface StaffMember {
   templateUrl: './staff.html',
   styleUrl: './staff.css'
 })
-
-export class Staff {
-
-  // Initial Staff Data
-  initialStaff: StaffMember[] = [
-    {
-      id: 'S-01',
-      name: 'Maya Reed',
-      email: 'maya@fieldflow.demo',
-      phone: '+00 555 0104',
-      status: 'Inactive',
-      role: 'Field Technician',
-      assignedJobs: 2
-    },
-    {
-      id: 'S-02',
-      name: 'Daniel Okoye',
-      email: 'daniel@fieldflow.demo',
-      phone: '+00 555 0105',
-      status: 'Active',
-      role: 'Senior Technician',
-      assignedJobs: 3
-    },
-    {
-      id: 'S-03',
-      name: 'Sam Patel',
-      email: 'sam@fieldflow.demo',
-      phone: '+00 555 0106',
-      status: 'Active',
-      role: 'Field Technician',
-      assignedJobs: 2
-    },
-    {
-      id: 'S-04',
-      name: 'Lina Torres',
-      email: 'lina@fieldflow.demo',
-      phone: '+00 555 0107',
-      status: 'Active',
-      role: 'HVAC Specialist',
-      assignedJobs: 1
-    },
-    {
-      id: 'S-05',
-      name: 'Noah Kim',
-      email: 'noah@fieldflow.demo',
-      phone: '+00 555 0108',
-      status: 'Inactive',
-      role: 'Field Technician',
-      assignedJobs: 0
-    }
-  ];
-
-  // Staff List
+export class Staff implements OnInit {
   staffMembers: StaffMember[] = [];
-
-  nextStaffNum = 6;
-
-  // Search
+  nextStaffNum = 1;
   searchText = '';
 
-  // Modal Controls
+  state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
+  errorMessage = '';
+
   showStaffFormModal = false;
   showViewStaffModal = false;
 
-  // Editing Staff
   editingStaffId: string | null = null;
-
-  // Selected Staff
   selectedStaff: StaffMember | null = null;
 
-  // Form Data
   newStaff = this.emptyStaff();
 
-  constructor() {
-    this.resetDemo();
+  constructor(
+    private apiService: ApiService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.loadUsers();
   }
 
-  // Empty Form
+  loadUsers(): void {
+    this.state = 'loading';
+    this.errorMessage = '';
+
+    this.apiService.getUsers().subscribe({
+      next: (res) => {
+        const list = this.extractArray(res);
+        this.staffMembers = list.map((raw: any, idx: number) => ({
+          id: String(raw?.id ?? raw?.userId ?? `S-${String(idx + 1).padStart(2, '0')}`),
+          name: String(raw?.fullName ?? raw?.name ?? raw?.email ?? 'Unnamed user'),
+          email: String(raw?.email ?? '—'),
+          phone: String(raw?.phone ?? '—'),
+          status: raw?.isActive === false || raw?.status === 'Inactive' ? 'Inactive' : 'Active',
+          role: String(raw?.role ?? 'Field Technician'),
+          assignedJobs: Number(raw?.assignedJobs ?? 0)
+        }));
+        this.nextStaffNum = this.staffMembers.length + 1;
+        this.state = this.staffMembers.length > 0 ? 'ready' : 'empty';
+        this.cdr.detectChanges();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.staffMembers = [];
+        this.state = 'error';
+        this.errorMessage =
+          err.status === 0
+            ? 'Cannot reach backend API (http://localhost:5052).'
+            : 'Failed to load staff from /api/users.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  private extractArray(res: unknown): any[] {
+    if (Array.isArray(res)) return res;
+    if (res && typeof res === 'object') {
+      const obj = res as Record<string, unknown>;
+      for (const key of ['items', 'data', 'users', 'staff', 'results']) {
+        if (Array.isArray(obj[key])) return obj[key] as any[];
+      }
+    }
+    return [];
+  }
+
   emptyStaff(): StaffMember {
     return {
       id: '',
@@ -109,51 +101,36 @@ export class Staff {
     };
   }
 
-  // Search Filter
   get filteredStaff(): StaffMember[] {
-
     const query = this.searchText.trim().toLowerCase();
 
     return this.staffMembers.filter(member => {
-
       const searchableText =
         `${member.name} ${member.email} ${member.phone}`.toLowerCase();
 
       return searchableText.includes(query);
-
     });
   }
 
-  // Open Add Staff Modal
   openAddStaffModal(): void {
-
     this.editingStaffId = null;
     this.newStaff = this.emptyStaff();
-
     this.showStaffFormModal = true;
   }
 
-  // Open Edit Staff Modal
   openEditStaffModal(member: StaffMember): void {
-
     this.editingStaffId = member.id;
-
     this.newStaff = { ...member };
-
     this.showStaffFormModal = true;
   }
 
-  // Close Staff Form Modal
   closeStaffFormModal(): void {
-
     this.showStaffFormModal = false;
     this.editingStaffId = null;
     this.newStaff = this.emptyStaff();
   }
 
-  // Save Staff
   saveStaff(): void {
-
     const name = this.newStaff.name.trim();
     const email = this.newStaff.email.trim();
     const phone = this.newStaff.phone.trim();
@@ -163,22 +140,14 @@ export class Staff {
     }
 
     if (this.editingStaffId) {
-
-      const member = this.staffMembers.find(
-        staff => staff.id === this.editingStaffId
-      );
-
+      const member = this.staffMembers.find(staff => staff.id === this.editingStaffId);
       if (member) {
-
         member.name = name;
         member.email = email;
         member.phone = phone;
         member.status = this.newStaff.status;
-
       }
-
     } else {
-
       const newMember: StaffMember = {
         ...this.newStaff,
         id: `S-${String(this.nextStaffNum).padStart(2, '0')}`,
@@ -188,42 +157,29 @@ export class Staff {
         role: 'Field Technician',
         assignedJobs: 0
       };
-
       this.staffMembers.push(newMember);
-
       this.nextStaffNum++;
-
+      this.state = 'ready';
     }
 
     this.closeStaffFormModal();
   }
 
-  // View Staff Details
   openViewStaffModal(member: StaffMember): void {
-
     this.selectedStaff = member;
-
     this.showViewStaffModal = true;
   }
 
-  // Close View Modal
   closeViewStaffModal(): void {
-
     this.showViewStaffModal = false;
     this.selectedStaff = null;
   }
 
-  // Activate / Deactivate Staff
   toggleStaffStatus(member: StaffMember): void {
-
-    member.status =
-      member.status === 'Active' ? 'Inactive' : 'Active';
-
+    member.status = member.status === 'Active' ? 'Inactive' : 'Active';
   }
 
-  // Close Modals on Overlay Click
   closeOnOverlay(event: MouseEvent, modal: string): void {
-
     if (event.target !== event.currentTarget) {
       return;
     }
@@ -237,18 +193,10 @@ export class Staff {
     }
   }
 
-  // Reset Demo Data
   resetDemo(): void {
-
-    this.staffMembers = this.initialStaff.map(
-      member => ({ ...member })
-    );
-
-    this.nextStaffNum = 6;
     this.searchText = '';
-
     this.closeStaffFormModal();
     this.closeViewStaffModal();
+    this.loadUsers();
   }
-
 }
