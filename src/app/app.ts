@@ -21,18 +21,26 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     this.checkSession();
-    void this.offlineSync.syncPendingReports();
+    if (this.isLoggedIn) {
+      void this.offlineSync.syncPendingReports();
+    }
   }
 
   checkSession(): void {
     const raw = localStorage.getItem('fieldflow_session');
-    if (!raw) {
+    const token = localStorage.getItem('token')?.trim();
+
+    if (!raw || !token) {
       this.clearAuthState();
       return;
     }
 
     try {
       const user = JSON.parse(raw) as { role?: string };
+      if (!user || typeof user !== 'object') {
+        this.clearAuthState();
+        return;
+      }
       this.isLoggedIn = true;
       this.currentRole = user.role || '';
     } catch {
@@ -46,7 +54,9 @@ export class App implements OnInit {
 
   onLoginSuccess(): void {
     this.checkSession();
-    void this.offlineSync.syncPendingReports();
+    if (this.isLoggedIn) {
+      void this.offlineSync.syncPendingReports();
+    }
   }
 
   onLogout(): void {
