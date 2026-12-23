@@ -11,9 +11,10 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   token: string;
-  role?: string;
-  userId?: number;
-  name?: string;
+  userId: number;
+  fullName: string;
+  email: string;
+  role: string;
 }
 
 @Injectable({
@@ -28,20 +29,12 @@ export class ApiService {
     return this.http.post<LoginResponse>(`${this.baseUrl}/auth/login`, payload);
   }
 
-  getDashboardStats(): Observable<unknown> {
-    return this.http.get(`${this.baseUrl}/dashboard/stats`);
-  }
-
   getJobs(): Observable<unknown> {
     return this.http.get(`${this.baseUrl}/jobs`);
   }
 
   assignJob(jobId: number | string, staffId: number | string): Observable<unknown> {
     return this.http.post(`${this.baseUrl}/jobs/${jobId}/assign`, { staffId });
-  }
-
-  updateJobStatus(jobId: number | string, status: string): Observable<unknown> {
-    return this.http.post(`${this.baseUrl}/jobs/${jobId}/status`, { status });
   }
 
   getCustomers(): Observable<unknown> {
@@ -52,15 +45,14 @@ export class ApiService {
     return this.http.get(`${this.baseUrl}/sites`);
   }
 
-  getStaff(): Observable<unknown> {
-    return this.http.get(`${this.baseUrl}/staff`);
+  getUsers(): Observable<unknown> {
+    return this.http.get(`${this.baseUrl}/users`);
   }
 
   submitReport(payload: ReportPayload, requestId: string): Observable<unknown> {
     const headers = new HttpHeaders({
       'Idempotency-Key': requestId
     });
-
     return this.http.post(`${this.baseUrl}/reports`, payload, { headers });
   }
 }
