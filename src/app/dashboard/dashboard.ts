@@ -101,6 +101,23 @@ export class Dashboard implements OnInit {
     this.loadDashboardJobs();
   }
 
+  private readSession(): { role: string; userId: string } {
+    let role = (localStorage.getItem('role') ?? '').trim();
+    let userId = (localStorage.getItem('userId') ?? '').trim();
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
+      if (saved) {
+        if (!role) role = String(saved.role ?? '').trim();
+        if (!userId) userId = String(saved.userId ?? saved.id ?? '').trim();
+      }
+    } catch {
+      // Invalid saved session
+    }
+
+    return { role, userId };
+  }
+
   private loadSessionProfile(): void {
     try {
       const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
@@ -127,11 +144,38 @@ export class Dashboard implements OnInit {
     return name.slice(0, 2).toUpperCase() || 'U';
   }
 
+  private formatTimeRange(startRaw?: unknown, endRaw?: unknown, fallback?: unknown): string {
+    const toHhMm = (val: unknown): string => {
+      if (!val) return '';
+      const s = String(val);
+      if (s.includes('T')) return (s.split('T')[1] ?? '').slice(0, 5);
+      return s.slice(0, 5);
+    };
+
+    const start = toHhMm(startRaw);
+    const end = toHhMm(endRaw);
+    if (start && end) return `${start}–${end}`;
+    if (start) return start;
+    return String(fallback ?? '—');
+  }
+
   loadDashboardJobs(): void {
     this.state = 'loading';
     this.errorMessage = '';
 
-    this.apiService.getJobs().subscribe({
+    const { role, userId } = this.readSession();
+    const normalizedRole = role.toUpperCase();
+
+    if ((normalizedRole === 'FIELD_STAFF' || normalizedRole === 'STAFF' || normalizedRole === 'FIELD STAFF') && !userId) {
+      this.jobs = [];
+      this.activities = [];
+      this.state = 'error';
+      this.errorMessage = 'Missing userId in session. Please log in again.';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    this.apiService.getJobs(role, userId).subscribe({
       next: (res) => {
         const list = Array.isArray(res)
           ? res
@@ -141,20 +185,28 @@ export class Dashboard implements OnInit {
           ? (res as any).data
           : [];
 
-        this.jobs = list.map((raw: any, idx: number) => ({
-          id: `J-${raw?.id ?? raw?.jobId ?? idx + 1}`,
-          rawId: raw?.id ?? raw?.jobId,
-          title: String(raw?.title ?? 'Untitled job'),
-          staff: String(
-            raw?.assignedStaffName ??
-              raw?.staffName ??
-              raw?.staff?.fullName ??
-              raw?.staff?.name ??
-              'Unassigned'
-          ),
-          time: String(raw?.timeSlot ?? raw?.time ?? '—'),
-          status: String(raw?.status ?? 'Created')
-        }));
+        this.jobs = list.map((raw: any, idx: number) => {
+          const rawId = raw?.jobId ?? raw?.id ?? idx + 1;
+          const assignedTo = raw?.assignedTo;
+          const staffName =
+            (assignedTo && typeof assignedTo === 'object'
+              ? assignedTo?.fullName ?? assignedTo?.name ?? assignedTo?.email
+              : '') ||
+            raw?.assignedStaffName ||
+            raw?.staffName ||
+            raw?.staff?.fullName ||
+            raw?.staff?.name ||
+            (assignedTo ? `Staff #${assignedTo}` : 'Unassigned');
+
+          return {
+            id: `J-${rawId}`,
+            rawId,
+            title: String(raw?.title ?? 'Untitled job'),
+            staff: String(staffName || 'Unassigned'),
+            time: this.formatTimeRange(raw?.scheduledStart, raw?.scheduledEnd, raw?.timeSlot ?? raw?.time),
+            status: String(raw?.status ?? 'Created')
+          };
+        });
 
         this.activities = this.jobs.slice(0, 6).map(j => ({
           title: `Job ${j.status.toLowerCase()}`,
@@ -251,6 +303,8 @@ export class Dashboard implements OnInit {
 
   logout(): void {
     localStorage.removeItem('fieldflow_session');
+    localStorage.removeItem('role');
+    localStorage.removeItem('userId');
     localStorage.removeItem('token');
     this.logoutEmitter.emit();
   }
