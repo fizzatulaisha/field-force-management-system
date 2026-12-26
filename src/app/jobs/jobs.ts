@@ -83,11 +83,27 @@ export class Jobs implements OnInit {
     };
   }
 
+  private getSessionRoleAndUserId(): { role: string; userId: string } {
+    const role = (localStorage.getItem('role') ?? '').trim();
+    const userId = (localStorage.getItem('userId') ?? '').trim();
+    return { role, userId };
+  }
+
   loadJobs(): void {
     this.state = 'loading';
     this.errorMessage = '';
 
-    this.apiService.getJobs().subscribe({
+    const { role, userId } = this.getSessionRoleAndUserId();
+    const normalizedRole = role.toUpperCase();
+
+    if ((normalizedRole === 'FIELD_STAFF' || normalizedRole === 'STAFF') && !userId) {
+      this.state = 'error';
+      this.errorMessage = 'Missing userId in session. Please log in again.';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    this.apiService.getJobs(role, userId).subscribe({
       next: (res) => {
         const list = this.extractArray(res);
         this.jobs = list.map((item, idx) => this.mapJob(item, idx));
@@ -138,19 +154,50 @@ export class Jobs implements OnInit {
     return [];
   }
 
-  private mapJob(raw: any, idx: number): Job {
-    const rawId = raw?.id ?? raw?.jobId ?? idx + 1;
-    const idStr = typeof rawId === 'string' && rawId.startsWith('J-') ? rawId : `J-${rawId}`;
-    const staffName =
-      raw?.assignedStaffName ??
-      raw?.staffName ??
-      raw?.staff?.fullName ??
-      raw?.staff?.name ??
-      (typeof raw?.staff === 'string' ? raw.staff : '') ??
-      'Unassigned';
+  private formatTimeRange(startRaw?: unknown, endRaw?: unknown, fallback?: unknown): string {
+    const formatPart = (val: unknown): string => {
+      if (!val) return '';
+      const str = String(val);
+      if (str.includes('T')) {
+        const timePart = str.split('T')[1] ?? '';
+        return timePart.slice(0, 5);
+      }
+      return str.slice(0, 5);
+    };
 
-    const scheduledAt = String(raw?.scheduledDate ?? raw?.isoDate ?? raw?.date ?? '');
-    const isoDate = scheduledAt.includes('T') ? scheduledAt.split('T')[0] : scheduledAt;
+    const start = formatPart(startRaw);
+    const end = formatPart(endRaw);
+
+    if (start && end) return `${start}–${end}`;
+    if (start) return start;
+    return String(fallback ?? '—');
+  }
+
+  private mapJob(raw: any, idx: number): Job {
+    const rawId = raw?.jobId ?? raw?.id ?? idx + 1;
+    const idStr = typeof rawId === 'string' && rawId.startsWith('J-') ? rawId : `J-${rawId}`;
+
+    const assignedTo = raw?.assignedTo;
+    const staffId =
+      assignedTo && typeof assignedTo === 'object'
+        ? assignedTo?.id ?? assignedTo?.userId ?? assignedTo?.staffId
+        : assignedTo ?? raw?.assignedUserId ?? raw?.staffId;
+
+    const staffName =
+      (assignedTo && typeof assignedTo === 'object'
+        ? assignedTo?.fullName ?? assignedTo?.name ?? assignedTo?.email
+        : '') ||
+      raw?.assignedStaffName ||
+      raw?.staffName ||
+      raw?.staff?.fullName ||
+      raw?.staff?.name ||
+      (typeof raw?.staff === 'string' ? raw.staff : '') ||
+      (staffId ? `Staff #${staffId}` : 'Unassigned');
+
+    const scheduledStart = raw?.scheduledStart ?? raw?.scheduledDate ?? raw?.isoDate ?? raw?.date ?? '';
+    const scheduledEnd = raw?.scheduledEnd;
+    const startStr = String(scheduledStart);
+    const isoDate = startStr.includes('T') ? startStr.split('T')[0] : startStr;
 
     return {
       id: idStr,
@@ -158,10 +205,10 @@ export class Jobs implements OnInit {
       title: String(raw?.title ?? 'Untitled job'),
       customer: String(raw?.customerName ?? raw?.customer?.name ?? raw?.customer ?? '—'),
       site: String(raw?.siteName ?? raw?.site?.name ?? raw?.site ?? '—'),
-      staff: staffName || 'Unassigned',
-      staffId: raw?.assignedUserId ?? raw?.staffId,
+      staff: String(staffName || 'Unassigned'),
+      staffId,
       isoDate,
-      time: String(raw?.timeSlot ?? raw?.time ?? '—'),
+      time: this.formatTimeRange(scheduledStart, scheduledEnd, raw?.timeSlot ?? raw?.time),
       priority: String(raw?.priority ?? 'Normal'),
       status: String(raw?.status ?? 'Created')
     };

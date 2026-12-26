@@ -29,7 +29,19 @@ export class ApiService {
     return this.http.post<LoginResponse>(`${this.baseUrl}/auth/login`, payload);
   }
 
-  getJobs(): Observable<unknown> {
+  getJobs(role?: string, userId?: number | string): Observable<unknown> {
+    const normalizedRole = (role ?? '').trim().toUpperCase();
+
+    if (normalizedRole === 'FIELD_STAFF' || normalizedRole === 'STAFF') {
+      const staffId = userId ?? '';
+      return this.http.get(`${this.baseUrl}/jobs/staff/${staffId}`);
+    }
+
+    if (normalizedRole === 'PLANNER') {
+      return this.http.get(`${this.baseUrl}/jobs/planner`);
+    }
+
+    // Fallback for Admin or unknown roles
     return this.http.get(`${this.baseUrl}/jobs`);
   }
 
