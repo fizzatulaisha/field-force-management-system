@@ -1,6 +1,7 @@
 
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Dapper;
 using FieldForceManagement.Data;
 using FieldForceManagement.Models;
@@ -20,11 +21,18 @@ public class JobReportRepository
         JobReport report,
         string requestKey)
     {
-        string requestData =
-            $"{report.JobId}|{report.SubmittedBy}|{report.Notes}|{report.PhotoUrl}|{report.SignatureUrl}";
+        string requestData = JsonSerializer.Serialize(new
+        {
+            report.JobId,
+            report.SubmittedBy,
+            report.Notes,
+            report.PhotoUrl,
+            report.SignatureUrl
+        });
 
         string requestHash = Convert.ToHexString(
-            SHA256.HashData(Encoding.UTF8.GetBytes(requestData)));
+            SHA256.HashData(
+                Encoding.UTF8.GetBytes(requestData)));
 
         await using var connection =
             _connectionFactory.CreateConnection();
@@ -68,8 +76,6 @@ public class JobReportRepository
 
             if (existingHash != requestHash)
             {
-                await transaction.RollbackAsync();
-
                 throw new InvalidOperationException(
                     "Idempotency key was already used with different report data.");
             }
@@ -147,7 +153,8 @@ public class JobReportRepository
         }
     }
 
-    public async Task<IEnumerable<JobReport>> GetByJobIdAsync(int jobId)
+    public async Task<IEnumerable<JobReport>> GetByJobIdAsync(
+        int jobId)
     {
         const string sql = """
             SELECT
@@ -167,6 +174,7 @@ public class JobReportRepository
             _connectionFactory.CreateConnection();
 
         return await connection.QueryAsync<JobReport>(
-            sql, new { JobId = jobId });
+            sql,
+            new { JobId = jobId });
     }
 }

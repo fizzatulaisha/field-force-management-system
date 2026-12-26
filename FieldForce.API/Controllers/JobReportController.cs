@@ -18,8 +18,9 @@ public class JobReportController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> SubmitReport(
-        [FromBody] JobReport report)
+public async Task<IActionResult> SubmitReport(
+    [FromBody] JobReport report,
+    [FromHeader(Name = "Idempotency-Key")] string? requestKey)
     {
         if (report.JobId <= 0)
         {
@@ -39,8 +40,6 @@ public class JobReportController : ControllerBase
                 "Report must contain notes, a photo, or a signature.");
         }
 
-        string? requestKey =
-            Request.Headers["Idempotency-Key"].FirstOrDefault();
 
         if (string.IsNullOrWhiteSpace(requestKey) ||
             requestKey.Length > 100)
