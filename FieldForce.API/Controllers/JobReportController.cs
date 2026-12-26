@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using FieldForceManagement.Models;
 using FieldForceManagement.Repositories;
+using MySqlConnector;
 
 namespace FieldForceManagement.Controllers;
 
@@ -16,7 +17,6 @@ public class JobReportController : ControllerBase
         _reportRepository = reportRepository;
     }
 
-    // Submit a job report
     [HttpPost]
     public async Task<IActionResult> SubmitReport(
         [FromBody] JobReport report)
@@ -39,16 +39,43 @@ public class JobReportController : ControllerBase
                 "Report must contain notes, a photo, or a signature.");
         }
 
-        int reportId = await _reportRepository.AddAsync(report);
+        string? requestKey =
+            Request.Headers["Idempotency-Key"].FirstOrDefault();
 
-        return Ok(new
+        if (string.IsNullOrWhiteSpace(requestKey) ||
+            requestKey.Length > 100)
         {
-            Message = "Job report submitted successfully.",
-            ReportId = reportId
-        });
+            return BadRequest(
+                "A valid Idempotency-Key header is required.");
+        }
+
+        try
+        {
+            int reportId = await _reportRepository.AddAsync(
+                report, requestKey);
+
+            return Ok(new
+            {
+                Message = "Job report submitted successfully.",
+                ReportId = reportId
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new
+            {
+                Message = ex.Message
+            });
+        }
+        catch (MySqlException ex) when (ex.Number == 1062)
+        {
+            return Conflict(new
+            {
+                Message = "A report already exists for this job."
+            });
+        }
     }
 
-    // Get all reports for a specific job
     [HttpGet("job/{jobId}")]
     public async Task<IActionResult> GetReports(int jobId)
     {
