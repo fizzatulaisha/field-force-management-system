@@ -125,7 +125,18 @@ export class FieldApp implements OnInit, OnDestroy {
     this.state = 'loading';
     this.loadError = '';
 
-    this.apiService.getJobs().subscribe({
+    let role = '';
+    let userId;
+    try {
+      const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
+      role = String(saved?.role ?? localStorage.getItem('role') ?? '').trim();
+      userId = saved?.userId ?? saved?.id ?? localStorage.getItem('userId') ?? undefined;
+    } catch {
+      role = String(localStorage.getItem('role') ?? '').trim();
+      userId = localStorage.getItem('userId') ?? undefined;
+    }
+
+    this.apiService.getJobs(role, userId).subscribe({
       next: (res) => {
         const list = Array.isArray(res)
           ? res
