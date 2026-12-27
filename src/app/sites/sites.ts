@@ -37,6 +37,8 @@ export class Sites implements OnInit {
   fieldErrors: { [key: string]: string } = {};
 
   customers: string[] = [];
+  customerLoadError = '';
+  isLoadingCustomers = false;
 
   newSite = this.emptySite();
 
@@ -82,6 +84,9 @@ export class Sites implements OnInit {
   }
 
   loadCustomerNames(): void {
+    this.isLoadingCustomers = true;
+    this.customerLoadError = '';
+
     this.apiService.getCustomers().subscribe({
       next: (res) => {
         const list = this.extractArray(res);
@@ -100,10 +105,16 @@ export class Sites implements OnInit {
         if (this.customers.length > 0 && !this.newSite.customer) {
           this.newSite = { ...this.newSite, customer: this.customers[0] };
         }
+        this.isLoadingCustomers = false;
         this.cdr.detectChanges();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.customers = [];
+        this.isLoadingCustomers = false;
+        this.customerLoadError =
+          err?.status === 404
+            ? 'Customers endpoint (/api/customers) is not available on the backend yet.'
+            : 'Could not load customers from the server.';
         this.cdr.detectChanges();
       }
     });
