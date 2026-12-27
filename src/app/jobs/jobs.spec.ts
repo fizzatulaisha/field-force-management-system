@@ -1,4 +1,4 @@
-import { ApiService } from '../../services/api.service';
+import { ApiService } from '../services/api.service';
 import { of } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Jobs } from './jobs';
