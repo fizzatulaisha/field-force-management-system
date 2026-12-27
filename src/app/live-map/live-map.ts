@@ -1,8 +1,12 @@
-import { Component, OnDestroy } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
+import { ApiService, LocationPingResponse } from '../services/api.service';
 
 interface StaffMember {
   id: string;
+  userId: number;
   name: string;
   shortName: string;
   initials: string;
@@ -39,164 +43,167 @@ interface SelectedItem {
   templateUrl: './live-map.html',
   styleUrl: './live-map.css'
 })
-export class LiveMap implements OnDestroy {
-
-  initialStaff: StaffMember[] = [
-    {
-      id: 'staff-maya',
-      name: 'Maya Reed',
-      shortName: 'Maya',
-      initials: 'MR',
-      onDuty: true,
-      x: 38.2,
-      y: 35.2,
-      coords: '51.5142, -0.1218',
-      currentJob: 'J-1001 · HVAC inspection',
-      jobStatus: 'Started',
-      siteName: 'Harbor Medical Centre',
-      lastUpdated: 'Just now (simulated)'
-    },
-    {
-      id: 'staff-daniel',
-      name: 'Daniel Okoye',
-      shortName: 'Daniel',
-      initials: 'DO',
-      onDuty: true,
-      x: 70.0,
-      y: 66.2,
-      coords: '51.5034, -0.0985',
-      currentJob: 'J-1003 · Generator repair',
-      jobStatus: 'Started',
-      siteName: 'Northline Depot',
-      lastUpdated: 'Just now (simulated)'
-    },
-    {
-      id: 'staff-sam',
-      name: 'Sam Patel',
-      shortName: 'Sam',
-      initials: 'SP',
-      onDuty: true,
-      x: 17.6,
-      y: 48.2,
-      coords: '51.5091, -0.1410',
-      currentJob: 'J-1005 · Cooling unit diagnostics',
-      jobStatus: 'Completed',
-      siteName: 'Apex Cold Storage',
-      lastUpdated: '2 mins ago (simulated)'
-    },
-    {
-      id: 'staff-lina',
-      name: 'Lina Torres',
-      shortName: 'Lina',
-      initials: 'LT',
-      onDuty: false,
-      x: null,
-      y: null,
-      coords: 'Not sharing',
-      currentJob: 'No active job today',
-      jobStatus: 'Off duty',
-      siteName: '—',
-      lastUpdated: 'Location sharing disabled'
-    }
-  ];
-
-  sites: Site[] = [
-    {
-      id: 'site-1',
-      name: 'Harbor Clinic North',
-      customer: 'Harbor Medical Group',
-      address: '28 Park Street, Harbor Clinic North',
-      x: 63.6,
-      y: 13.8,
-      coords: '51.5210, -0.1040',
-      activeJobs: '1 scheduled (Mon 7 Dec)'
-    },
-    {
-      id: 'site-2',
-      name: 'Civic Arts Centre',
-      customer: 'Civic Arts Centre',
-      address: '12 Bridge Street, Main Hall',
-      x: 84.1,
-      y: 27.2,
-      coords: '51.5175, -0.0882',
-      activeJobs: '1 unassigned'
-    },
-    {
-      id: 'site-3',
-      name: 'Harbor Medical Centre',
-      customer: 'Harbor Medical Group',
-      address: '90 Garden Avenue, Harbor Medical Centre',
-      x: 37.3,
-      y: 33.8,
-      coords: '51.5144, -0.1221',
-      activeJobs: 'J-1001 · HVAC inspection (In progress)'
-    },
-    {
-      id: 'site-4',
-      name: 'Apex Cold Storage',
-      customer: 'Apex Cold Storage',
-      address: '14 Dockside Road, Unit B',
-      x: 15.8,
-      y: 50.6,
-      coords: '51.5089, -0.1415',
-      activeJobs: 'J-1005 · Completed today'
-    },
-    {
-      id: 'site-5',
-      name: 'Northline Depot',
-      customer: 'Northline Logistics',
-      address: '3 Freight Lane, Northline Depot',
-      x: 70.6,
-      y: 67.2,
-      coords: '51.5032, -0.0981',
-      activeJobs: 'J-1003 · Generator repair (In progress)'
-    },
-    {
-      id: 'site-6',
-      name: 'Meridian Outlet',
-      customer: 'Meridian Retail',
-      address: '72 Ring Road, Meridian Outlet',
-      x: 42.9,
-      y: 86.6,
-      coords: '51.4958, -0.1180',
-      activeJobs: 'J-1007 · Water pressure test (Unassigned)'
-    }
-  ];
-
-  staffList: StaffMember[] = this.cloneInitialStaff();
-
+export class LiveMap implements OnInit, OnDestroy {
+  sites: Site[] = [];
+  staffList: StaffMember[] = [];
   selected: SelectedItem | null = null;
 
-  isSimulationRunning = false;
+  isLoading = false;
+  errorMessage: string | null = null;
 
-  private simTimer: ReturnType<typeof setInterval> | null = null;
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
-  private cloneInitialStaff(): StaffMember[] {
-    return this.initialStaff.map(staff => ({ ...staff }));
+  constructor(private api: ApiService) {}
+
+  ngOnInit(): void {
+    this.loadMapData();
+    this.refreshTimer = setInterval(() => {
+      this.refreshStaffLocations();
+    }, 15000);
+  }
+
+  private extractArray(res: unknown): Record<string, unknown>[] {
+    if (Array.isArray(res)) {
+      return res as Record<string, unknown>[];
+    }
+    if (res && typeof res === 'object') {
+      const obj = res as Record<string, unknown>;
+      for (const key of ['items', 'data', 'sites', 'users']) {
+        if (Array.isArray(obj[key])) {
+          return obj[key] as Record<string, unknown>[];
+        }
+      }
+    }
+    return [];
+  }
+
+  private getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'ST';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  loadMapData(): void {
+    this.isLoading = true;
+    this.errorMessage = null;
+
+    forkJoin({
+      sites: this.api.getSites().pipe(catchError(() => of([]))),
+      users: this.api.getUsers().pipe(catchError(() => of([])))
+    }).subscribe({
+      next: ({ sites, users }) => {
+        const rawSites = this.extractArray(sites);
+        this.sites = rawSites.map((s, idx) => {
+          const lat = Number(s['latitude'] ?? s['lat'] ?? NaN);
+          const lng = Number(s['longitude'] ?? s['lng'] ?? NaN);
+          const hasCoords = !Number.isNaN(lat) && !Number.isNaN(lng);
+
+          return {
+            id: String(s['siteId'] ?? s['id'] ?? `site-${idx + 1}`),
+            name: String(s['name'] ?? s['siteName'] ?? `Site ${idx + 1}`),
+            customer: String(s['customerName'] ?? s['customer'] ?? '—'),
+            address: String(s['address'] ?? '—'),
+            x: hasCoords ? Math.min(90, Math.max(10, ((lng + 180) / 360) * 100)) : 50,
+            y: hasCoords ? Math.min(90, Math.max(10, ((90 - lat) / 180) * 100)) : 50,
+            coords: hasCoords ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : 'No coordinates',
+            activeJobs: String(s['activeJobsSummary'] ?? 'Live site')
+          };
+        });
+
+        const rawUsers = this.extractArray(users);
+        const baseStaff: StaffMember[] = rawUsers
+          .map((u, idx) => {
+            const userId = Number(u['userId'] ?? u['id'] ?? NaN);
+            const name = String(u['fullName'] ?? u['name'] ?? u['email'] ?? `Staff ${idx + 1}`).trim();
+            const onDuty = Boolean(u['isOnDuty'] ?? u['is_on_duty'] ?? false);
+
+            if (Number.isNaN(userId)) return null;
+
+            return {
+              id: `staff-${userId}`,
+              userId,
+              name,
+              shortName: name.split(/\s+/)[0] || name,
+              initials: this.getInitials(name),
+              onDuty,
+              x: null,
+              y: null,
+              coords: onDuty ? 'Loading...' : 'Not sharing',
+              currentJob: '—',
+              jobStatus: onDuty ? 'On duty' : 'Off duty',
+              siteName: '—',
+              lastUpdated: onDuty ? 'Fetching latest ping...' : 'Location sharing disabled'
+            } as StaffMember;
+          })
+          .filter((item): item is StaffMember => item !== null);
+
+        this.staffList = baseStaff;
+        this.isLoading = false;
+        this.refreshStaffLocations();
+      },
+      error: () => {
+        this.isLoading = false;
+        this.errorMessage = 'Failed to load map sites and staff.';
+      }
+    });
+  }
+
+  refreshStaffLocations(): void {
+    if (this.staffList.length === 0) return;
+
+    const requests = this.staffList.map((staff) =>
+      this.api.getLatestLocation(staff.userId).pipe(
+        map((ping) => ({ userId: staff.userId, ping })),
+        catchError(() => of({ userId: staff.userId, ping: null as LocationPingResponse | null }))
+      )
+    );
+
+    forkJoin(requests).subscribe((results) => {
+      const byUser = new Map<number, LocationPingResponse | null>();
+      for (const r of results) {
+        byUser.set(r.userId, r.ping);
+      }
+
+      this.staffList = this.staffList.map((staff) => {
+        const ping = byUser.get(staff.userId);
+        if (!ping) {
+          return {
+            ...staff,
+            x: null,
+            y: null,
+            coords: staff.onDuty ? 'No recent ping' : 'Not sharing',
+            lastUpdated: staff.onDuty ? 'Awaiting location ping' : 'Off duty'
+          };
+        }
+
+        const lat = Number(ping.latitude);
+        const lng = Number(ping.longitude);
+
+        return {
+          ...staff,
+          onDuty: true,
+          x: Math.min(90, Math.max(10, ((lng + 180) / 360) * 100)),
+          y: Math.min(90, Math.max(10, ((90 - lat) / 180) * 100)),
+          coords: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+          lastUpdated: ping.recordedAt || 'Just now'
+        };
+      });
+    });
   }
 
   get selectedStaff(): StaffMember | null {
-    if (!this.selected || this.selected.type !== 'staff') {
-      return null;
-    }
-
-    return this.staffList.find(
-      staff => staff.id === this.selected!.id
-    ) ?? null;
+    if (!this.selected || this.selected.type !== 'staff') return null;
+    return this.staffList.find((s) => s.id === this.selected!.id) ?? null;
   }
 
   get selectedSite(): Site | null {
-    if (!this.selected || this.selected.type !== 'site') {
-      return null;
-    }
-
-    return this.sites.find(
-      site => site.id === this.selected!.id
-    ) ?? null;
+    if (!this.selected || this.selected.type !== 'site') return null;
+    return this.sites.find((s) => s.id === this.selected!.id) ?? null;
   }
 
   get onDutyStaff(): StaffMember[] {
-    return this.staffList.filter(staff => staff.onDuty);
+    return this.staffList.filter((s) => s.onDuty);
   }
 
   selectStaff(id: string): void {
@@ -215,58 +222,15 @@ export class LiveMap implements OnDestroy {
     return this.selected?.type === type && this.selected.id === id;
   }
 
-  toggleSimulation(): void {
-    if (this.isSimulationRunning) {
-      this.stopSimulation();
-      return;
-    }
-
-    this.isSimulationRunning = true;
-
-    this.simTimer = setInterval(() => {
-      this.staffList.forEach(staff => {
-
-        if (!staff.onDuty || staff.x === null || staff.y === null) {
-          return;
-        }
-
-        staff.x = Math.min(
-          88,
-          Math.max(10, staff.x + (Math.random() - 0.5) * 4.5)
-        );
-
-        staff.y = Math.min(
-          86,
-          Math.max(14, staff.y + (Math.random() - 0.5) * 4.5)
-        );
-
-        const lat = (51.50 + (100 - staff.y) * 0.00025).toFixed(4);
-        const lng = (-0.15 + staff.x * 0.0007).toFixed(4);
-
-        staff.coords = `${lat}, ${lng}`;
-        staff.lastUpdated = 'Moving (simulated)';
-      });
-
-    }, 2200);
-  }
-
-  stopSimulation(): void {
-    if (this.simTimer) {
-      clearInterval(this.simTimer);
-      this.simTimer = null;
-    }
-
-    this.isSimulationRunning = false;
-  }
-
   resetDemo(): void {
-    this.stopSimulation();
-
-    this.staffList = this.cloneInitialStaff();
     this.selected = null;
+    this.loadMapData();
   }
 
   ngOnDestroy(): void {
-    this.stopSimulation();
+    if (this.refreshTimer) {
+      clearInterval(this.refreshTimer);
+      this.refreshTimer = null;
+    }
   }
 }
