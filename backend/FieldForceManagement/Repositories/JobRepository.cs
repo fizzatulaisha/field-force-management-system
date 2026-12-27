@@ -17,7 +17,19 @@ public class JobRepository(DbConnectionFactory factory)
     }
     public async Task<int> Create(CreateJobRequest r,int creatorId) {
         using var db=factory.CreateConnection();
-        return await db.ExecuteScalarAsync<int>("INSERT INTO jobs(site_id,title,description,assigned_to,created_by,scheduled_start,scheduled_end,priority,status,created_at,updated_at) VALUES(@SiteId,@Title,@Description,@AssignedTo,@CreatorId,@ScheduledStart,@ScheduledEnd,@Priority,IF(@AssignedTo IS NULL,'CREATED','ASSIGNED'),UTC_TIMESTAMP(),UTC_TIMESTAMP()); SELECT LAST_INSERT_ID();",new{r.SiteId,r.Title,r.Description,r.AssignedTo,CreatorId,r.ScheduledStart,r.ScheduledEnd,r.Priority});
+       return await db.ExecuteScalarAsync<int>(
+    "INSERT INTO jobs(site_id,title,description,assigned_to,created_by,scheduled_start,scheduled_end,priority,status,created_at,updated_at) VALUES(@SiteId,@Title,@Description,@AssignedTo,@CreatorId,@ScheduledStart,@ScheduledEnd,@Priority,IF(@AssignedTo IS NULL,'CREATED','ASSIGNED'),UTC_TIMESTAMP(),UTC_TIMESTAMP()); SELECT LAST_INSERT_ID();",
+    new
+    {
+        r.SiteId,
+        r.Title,
+        r.Description,
+        r.AssignedTo,
+        CreatorId = creatorId,
+        r.ScheduledStart,
+        r.ScheduledEnd,
+        r.Priority
+    });
     }
     public async Task<bool> Assign(int id,int userId) {
         using var db=factory.CreateConnection();

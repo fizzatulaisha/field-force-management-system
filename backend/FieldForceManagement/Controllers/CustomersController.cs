@@ -1,33 +1,64 @@
+
 using FieldForceManagement.Models;
 using FieldForceManagement.Repositories;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FieldForceManagement.Controllers;
 
-[ApiController, Route("api/users"), Authorize(Roles="ADMIN")]
-public class UsersController(UserRepository repo,IPasswordHasher<User> hasher) : ControllerBase
+[ApiController]
+[Route("api/customers")]
+[Authorize(Roles = "ADMIN")]
+public class CustomersController(CustomerRepository repo) : ControllerBase
 {
-    [HttpGet] public async Task<IActionResult> GetAll()=>Ok(await repo.GetAll());
-    [HttpGet("{id:int}")] public async Task<IActionResult> Get(int id) {
-        var u=await repo.Get(id); return u is null?NotFound():Ok(new{u.UserId,u.FullName,u.Email,u.Phone,u.Role,u.IsActive,u.IsOnDuty,u.CreatedAt,u.UpdatedAt});
+    // GET: api/customers
+    [HttpGet]
+    public async Task<IActionResult> GetAll()
+    {
+        return Ok(await repo.GetAll());
     }
-    [HttpPost] public async Task<IActionResult> Create(CreateUserRequest r) {
-        var role=r.Role.Trim().ToUpperInvariant();
-        if(role is not ("ADMIN" or "PLANNER" or "FIELD_STAFF")) return BadRequest(new{message="Invalid role."});
-        if(await repo.ByEmail(r.Email.Trim()) is not null) return Conflict(new{message="Email already exists."});
-        var u=new User{FullName=r.FullName.Trim(),Email=r.Email.Trim(),Phone=r.Phone,Role=role};
-        u.PasswordHash=hasher.HashPassword(u,r.Password);
-        try {
-            var id=await repo.Create(u);
-            return CreatedAtAction(nameof(Get),new{id},new{userId=id,u.FullName,u.Email,u.Phone,u.Role});
-        } catch(MySqlConnector.MySqlException ex) when(ex.Number==1062) {
-            return Conflict(new{message="Email already exists."});
-        }
+
+    // GET: api/customers/5
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Get(int id)
+    {
+        var customer = await repo.Get(id);
+
+        return customer is null
+            ? NotFound()
+            : Ok(customer);
     }
-    [HttpPut("{id:int}")] public async Task<IActionResult> Update(int id,UpdateUserRequest r)
-        => await repo.Update(id,r)?NoContent():NotFound();
-    [HttpPatch("{id:int}/deactivate")] public async Task<IActionResult> Deactivate(int id)
-        => await repo.Deactivate(id)?NoContent():NotFound();
+
+    // POST: api/customers
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateCustomerRequest request)
+    {
+        var id = await repo.Create(request);
+
+        return CreatedAtAction(
+            nameof(Get),
+            new { id },
+            new { customerId = id }
+        );
+    }
+
+    // PUT: api/customers/5
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(
+        int id,
+        UpdateCustomerRequest request)
+    {
+        return await repo.Update(id, request)
+            ? NoContent()
+            : NotFound();
+    }
+
+    // PATCH: api/customers/5/deactivate
+    [HttpPatch("{id:int}/deactivate")]
+    public async Task<IActionResult> Deactivate(int id)
+    {
+        return await repo.Deactivate(id)
+            ? NoContent()
+            : NotFound();
+    }
 }
