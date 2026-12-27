@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ReportPayload } from './offline-queue.service';
@@ -15,6 +15,22 @@ export interface LoginResponse {
   fullName: string;
   email: string;
   role: string;
+}
+
+export interface LocationPingRequest {
+  userId: number;
+  latitude: number;
+  longitude: number;
+  recordedAt: string;
+}
+
+export interface LocationPingResponse {
+  pingId: number;
+  userId: number;
+  latitude: number;
+  longitude: number;
+  recordedAt: string;
+  receivedAt?: string;
 }
 
 @Injectable({
@@ -58,6 +74,14 @@ export class ApiService {
 
     throw new Error(`Unsupported or missing role for getJobs: ${role || '(empty)'}`);
   }
+
+  getPlannerJobs(startDate: string, endDate: string): Observable<unknown> {
+    const params = new HttpParams()
+      .set('startDate', startDate)
+      .set('endDate', endDate);
+    return this.http.get(`${this.baseUrl}/jobs/planner`, { params });
+  }
+
   assignJob(jobId: number | string, staffId: number | string): Observable<unknown> {
     return this.http.post(`${this.baseUrl}/jobs/${jobId}/assign`, { staffId });
   }
@@ -72,6 +96,16 @@ export class ApiService {
 
   getUsers(): Observable<unknown> {
     return this.http.get(`${this.baseUrl}/users`);
+  }
+
+  submitLocation(payload: LocationPingRequest): Observable<unknown> {
+    return this.http.post(`${this.baseUrl}/location`, payload);
+  }
+
+  getLatestLocation(userId: number | string): Observable<LocationPingResponse> {
+    return this.http.get<LocationPingResponse>(
+      `${this.baseUrl}/location/${encodeURIComponent(String(userId))}/latest`
+    );
   }
 
   submitReport(payload: ReportPayload, requestId: string): Observable<unknown> {
