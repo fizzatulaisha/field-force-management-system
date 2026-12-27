@@ -6,22 +6,11 @@
     <p class="page-subtitle">Staff positions and site locations</p>
   </div>
 
-  <!-- Simulated Locations Notice -->
-  <section class="notice-card">
-    <svg class="notice-icon" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="1.9"
-      stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10"></circle>
-      <line x1="12" y1="16" x2="12" y2="12"></line>
-      <line x1="12" y1="8" x2="12.01" y2="8"></line>
-    </svg>
-
+  <!-- Live Tracking Status Notice -->
+  <section class="notice-card" *ngIf="errorMessage">
     <div>
-      <div class="notice-title">Simulated locations</div>
-      <p class="notice-text">
-        Positions shown here are sample coordinates for demonstration.
-        They are not real GPS data.
-      </p>
+      <div class="notice-title">Tracking notice</div>
+      <p class="notice-text">{{ errorMessage }}</p>
     </div>
   </section>
 
@@ -143,7 +132,7 @@
         </span>
 
         <span>
-          Simulated map. Sample coordinates only.
+          Live GPS pings from backend.
         </span>
 
       </div>
