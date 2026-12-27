@@ -86,8 +86,17 @@ export class Sites implements OnInit {
       next: (res) => {
         const list = this.extractArray(res);
         this.customers = list
-          .map((c: any) => String(c?.name ?? c?.companyName ?? '').trim())
+          .map((c: any) =>
+            String(
+              c?.name ??
+              c?.companyName ??
+              c?.customerName ??
+              c?.fullName ??
+              ''
+            ).trim()
+          )
           .filter(Boolean);
+
         if (this.customers.length > 0 && !this.newSite.customer) {
           this.newSite = { ...this.newSite, customer: this.customers[0] };
         }
@@ -95,6 +104,7 @@ export class Sites implements OnInit {
       },
       error: () => {
         this.customers = [];
+        this.cdr.detectChanges();
       }
     });
   }
@@ -148,8 +158,8 @@ export class Sites implements OnInit {
     this.newSite = this.emptySite();
     this.fieldErrors = {};
     this.showSiteFormModal = true;
+    this.loadCustomerNames();
   }
-
   openEditSiteModal(site: Site) {
     this.editingSiteId = site.id;
 
