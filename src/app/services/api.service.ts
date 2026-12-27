@@ -30,21 +30,34 @@ export class ApiService {
   }
 
   getJobs(role?: string, userId?: number | string): Observable<unknown> {
-    const normalizedRole = (role ?? '').trim().toUpperCase();
+    const normalizedRole = (role ?? '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_');
 
-    if (normalizedRole === 'FIELD_STAFF' || normalizedRole === 'STAFF') {
-      const staffId = userId ?? '';
-      return this.http.get(`${this.baseUrl}/jobs/staff/${staffId}`);
+    const staffId = String(userId ?? '').trim();
+
+    if (
+      normalizedRole === 'FIELD_STAFF' ||
+      normalizedRole === 'STAFF' ||
+      normalizedRole === 'FIELDSTAFF'
+    ) {
+      if (!staffId) {
+        throw new Error('Missing userId for FIELD_STAFF jobs request.');
+      }
+      return this.http.get(`${this.baseUrl}/jobs/staff/${encodeURIComponent(staffId)}`);
     }
 
     if (normalizedRole === 'PLANNER') {
       return this.http.get(`${this.baseUrl}/jobs/planner`);
     }
 
-    // Fallback for Admin or unknown roles
-    return this.http.get(`${this.baseUrl}/jobs`);
-  }
+    if (normalizedRole === 'ADMIN' || normalizedRole === 'ADMINISTRATOR') {
+      return this.http.get(`${this.baseUrl}/jobs`);
+    }
 
+    throw new Error(`Unsupported or missing role for getJobs: ${role || '(empty)'}`);
+  }
   assignJob(jobId: number | string, staffId: number | string): Observable<unknown> {
     return this.http.post(`${this.baseUrl}/jobs/${jobId}/assign`, { staffId });
   }
