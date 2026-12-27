@@ -84,8 +84,25 @@ export class Jobs implements OnInit {
   }
 
   private getSessionRoleAndUserId(): { role: string; userId: string } {
-    const role = (localStorage.getItem('role') ?? '').trim();
-    const userId = (localStorage.getItem('userId') ?? '').trim();
+    let role = (localStorage.getItem('role') ?? '').trim();
+    let userId = (localStorage.getItem('userId') ?? '').trim();
+
+    try {
+      const raw = localStorage.getItem('fieldflow_session');
+      const saved = raw ? JSON.parse(raw) : null;
+      const userObj = saved?.user ?? saved;
+
+      if (!role) {
+        role = String(userObj?.role ?? userObj?.Role ?? saved?.role ?? saved?.Role ?? '').trim();
+      }
+      if (!userId) {
+        const rawId = userObj?.userId ?? userObj?.id ?? userObj?.UserId ?? saved?.userId ?? saved?.id ?? saved?.UserId ?? '';
+        userId = String(rawId).trim();
+      }
+    } catch {
+      // Ignore malformed session JSON
+    }
+
     return { role, userId };
   }
 
