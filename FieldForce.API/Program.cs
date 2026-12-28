@@ -21,6 +21,7 @@ builder.Services.AddScoped<DbConnectionFactory>();
 builder.Services.AddScoped<JobStatusHistoryRepository>();
 
 builder.Services.AddScoped<UserRepository>();
+builder.Services.AddScoped<CustomerRepository>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
 builder.Services.AddCors(options =>
