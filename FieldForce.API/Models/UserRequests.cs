@@ -48,3 +48,25 @@ public class CreateCustomerRequest
 public class UpdateCustomerRequest : CreateCustomerRequest
 {
 }
+
+public class CreateSiteRequest
+{
+    [Range(1, int.MaxValue)]
+    public int CustomerId { get; set; }
+
+    [Required, StringLength(150)]
+    public string SiteName { get; set; } = "";
+
+    [Required, StringLength(500)]
+    public string Address { get; set; } = "";
+
+    [Range(typeof(decimal), "-90", "90")]
+    public decimal? Latitude { get; set; }
+
+    [Range(typeof(decimal), "-180", "180")]
+    public decimal? Longitude { get; set; }
+}
+
+public class UpdateSiteRequest : CreateSiteRequest
+{
+}
