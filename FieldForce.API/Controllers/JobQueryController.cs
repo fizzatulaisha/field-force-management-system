@@ -1,5 +1,6 @@
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using FieldForceManagement.Repositories;
 
 namespace FieldForceManagement.Controllers;
@@ -13,6 +14,14 @@ public class JobQueryController : ControllerBase
     public JobQueryController(JobQueryRepository jobRepository)
     {
         _jobRepository = jobRepository;
+    }
+
+    [Authorize(Roles = "ADMIN,PLANNER")]
+    [HttpGet]
+    public async Task<IActionResult> GetAllJobs()
+    {
+        var jobs = await _jobRepository.GetAllJobsAsync();
+        return Ok(jobs);
     }
 
     [HttpGet("staff/{staffId}")]

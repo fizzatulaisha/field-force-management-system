@@ -14,6 +14,30 @@ public class JobQueryRepository
         _connectionFactory = connectionFactory;
     }
 
+    // Get all jobs for Admin
+    public async Task<IEnumerable<JobScheduleItem>> GetAllJobsAsync()
+    {
+        const string sql = """
+            SELECT
+                job_id AS JobId,
+                site_id AS SiteId,
+                title AS Title,
+                description AS Description,
+                assigned_to AS AssignedTo,
+                scheduled_start AS ScheduledStart,
+                scheduled_end AS ScheduledEnd,
+                priority AS Priority,
+                status AS Status
+            FROM jobs
+            ORDER BY scheduled_start ASC;
+            """;
+
+        await using var connection =
+            _connectionFactory.CreateConnection();
+
+        return await connection.QueryAsync<JobScheduleItem>(sql);
+    }
+
     // Get jobs assigned to a staff member on a specific date
     public async Task<IEnumerable<JobScheduleItem>>
         GetStaffJobsByDateAsync(int staffId, DateTime date)
