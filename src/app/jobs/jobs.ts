@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -61,7 +61,8 @@ export class Jobs implements OnInit {
 
   constructor(
     private apiService: ApiService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -334,19 +335,21 @@ export class Jobs implements OnInit {
 
     this.apiService.assignJob(jobId, matched ? matched.id : '', this.resolveSessionUserId()).subscribe({
       next: () => {
-        const nextStaffId: string | number | undefined = matched ? matched.id : undefined;
-        const nextStatus = matched ? 'Assigned' : 'Created';
-        this.jobs = this.jobs.map(item =>
-          item.id === targetJob.id
-            ? { ...item, staff: newStaff, staffId: nextStaffId, status: nextStatus }
-            : item
-        );
-        this.isSaving = false;
-        this.showAssignModal = false;
-        this.selectedJob = null;
-        this.actionMessage = `Assigned ${targetJob.id} to ${newStaff}.`;
-        this.cdr.detectChanges();
-        this.loadJobs();
+        this.ngZone.run(() => {
+          const nextStaffId: string | number | undefined = matched ? matched.id : undefined;
+          const nextStatus = matched ? 'Assigned' : 'Created';
+          this.jobs = this.jobs.map(item =>
+            item.id === targetJob.id
+              ? { ...item, staff: newStaff, staffId: nextStaffId, status: nextStatus }
+              : item
+          );
+          this.isSaving = false;
+          this.showAssignModal = false;
+          this.selectedJob = null;
+          this.actionMessage = `Assigned ${targetJob.id} to ${newStaff}.`;
+          this.cdr.detectChanges();
+          this.loadJobs();
+        });
       },
       error: (err: HttpErrorResponse) => {
         this.isSaving = false;
