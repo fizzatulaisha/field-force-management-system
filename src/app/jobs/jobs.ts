@@ -369,7 +369,7 @@ export class Jobs implements OnInit {
 
     const matched = this.staffOptions.find(s => s.name === newStaff);
     const targetJob = this.selectedJob;
-    const jobId = targetJob.rawId ?? targetJob.id;
+    const jobId = targetJob.rawId ?? (Number(String(targetJob.id).replace(/\D+/g, '')) || targetJob.id);
 
     if (!matched && newStaff !== 'Unassigned') {
       this.actionMessage = 'Please select a valid staff member from the backend list.';
