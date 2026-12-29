@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, NgZone, ApplicationRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -62,7 +62,8 @@ export class Jobs implements OnInit {
   constructor(
     private apiService: ApiService,
     private cdr: ChangeDetectorRef,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    private appRef: ApplicationRef
   ) {}
 
   ngOnInit(): void {
@@ -334,7 +335,7 @@ export class Jobs implements OnInit {
         this.ngZone.run(() => {
           this.isSaving = false;
           this.closeJobModal();
-          this.actionMessage = `Created job "".`;
+          this.actionMessage = `Created job "${title}".`;
           this.cdr.detectChanges();
           this.loadJobs();
         });
@@ -383,7 +384,7 @@ export class Jobs implements OnInit {
           const nextStaffId: string | number | undefined = matched ? matched.id : undefined;
           const nextStatus = matched ? 'Assigned' : 'Created';
           this.jobs = this.jobs.map(item =>
-            item.id === targetJob.id
+            (item.rawId ?? item.id) === jobId || item.id === targetJob.id
               ? { ...item, staff: newStaff, staffId: nextStaffId, status: nextStatus }
               : item
           );
@@ -391,8 +392,13 @@ export class Jobs implements OnInit {
           this.showAssignModal = false;
           this.selectedJob = null;
           this.actionMessage = `Assigned ${targetJob.id} to ${newStaff}.`;
+          this.cdr.markForCheck();
           this.cdr.detectChanges();
+          this.appRef.tick();
+          const successBanner = this.actionMessage;
           this.loadJobs();
+          this.actionMessage = successBanner;
+          this.cdr.detectChanges();
         });
       },
       error: (err: HttpErrorResponse) => {
