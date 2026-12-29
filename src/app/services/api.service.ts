@@ -45,27 +45,34 @@ export class ApiService {
     return this.http.post<LoginResponse>(`${this.baseUrl}/auth/login`, payload);
   }
 
-  getJobs(role?: string, userId?: number | string): Observable<unknown> {
+  getJobs(
+    role?: string,
+    userId?: number | string,
+    options?: { date?: string; startDate?: string; endDate?: string }
+  ): Observable<unknown> {
     const normalizedRole = (role ?? '')
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9]+/g, '_');
-
-    const staffId = String(userId ?? '').trim();
 
     if (
       normalizedRole === 'FIELD_STAFF' ||
       normalizedRole === 'STAFF' ||
       normalizedRole === 'FIELDSTAFF'
     ) {
+      const staffId = userId ?? '';
       if (!staffId) {
         throw new Error('Missing userId for FIELD_STAFF jobs request.');
       }
-      return this.http.get(`${this.baseUrl}/jobs/staff/${encodeURIComponent(staffId)}`);
+      const date = options?.date || new Date().toISOString().slice(0, 10);
+      const params = new HttpParams().set('date', date);
+      return this.http.get(`${this.baseUrl}/jobs/staff/${staffId}`, { params });
     }
 
     if (normalizedRole === 'PLANNER') {
-      return this.http.get(`${this.baseUrl}/jobs/planner`);
+      const startDate = options?.startDate || new Date().toISOString().slice(0, 10);
+      const endDate = options?.endDate || startDate;
+      return this.getPlannerJobs(startDate, endDate);
     }
 
     if (normalizedRole === 'ADMIN' || normalizedRole === 'ADMINISTRATOR') {
@@ -82,8 +89,15 @@ export class ApiService {
     return this.http.get(`${this.baseUrl}/jobs/planner`, { params });
   }
 
-  assignJob(jobId: number | string, staffId: number | string): Observable<unknown> {
-    return this.http.post(`${this.baseUrl}/jobs/${jobId}/assign`, { staffId });
+  assignJob(
+    jobId: number | string,
+    staffId: number | string,
+    changedBy: number | string
+  ): Observable<unknown> {
+    return this.http.put(`${this.baseUrl}/jobs/${jobId}/assign`, {
+      staffId,
+      changedBy
+    });
   }
 
   getCustomers(): Observable<unknown> {

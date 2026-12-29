@@ -175,7 +175,7 @@ export class Dashboard implements OnInit {
       return;
     }
 
-    this.apiService.getJobs(role, userId).subscribe({
+    this.apiService.getJobs(role, userId, { date: new Date().toISOString().slice(0, 10), startDate: new Date().toISOString().slice(0, 10), endDate: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10) }).subscribe({
       next: (res) => {
         const list = Array.isArray(res)
           ? res

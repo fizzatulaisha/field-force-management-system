@@ -120,7 +120,7 @@ export class Jobs implements OnInit {
       return;
     }
 
-    this.apiService.getJobs(role, userId).subscribe({
+    this.apiService.getJobs(role, userId, { date: new Date().toISOString().slice(0, 10), startDate: new Date().toISOString().slice(0, 10), endDate: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10) }).subscribe({
       next: (res) => {
         const list = this.extractArray(res);
         this.jobs = list.map((item, idx) => this.mapJob(item, idx));
@@ -332,7 +332,7 @@ export class Jobs implements OnInit {
     this.isSaving = true;
     this.actionMessage = '';
 
-    this.apiService.assignJob(jobId, matched ? matched.id : '').subscribe({
+    this.apiService.assignJob(jobId, matched ? matched.id : '', this.resolveSessionUserId()).subscribe({
       next: () => {
         this.isSaving = false;
         this.showAssignModal = false;
@@ -365,5 +365,16 @@ export class Jobs implements OnInit {
     this.priorityFilter = 'all';
     this.staffFilter = 'all';
     this.dateFilter = '';
+  }
+  private resolveSessionUserId(): number {
+    try {
+      const raw = localStorage.getItem('fieldflow_session');
+      const saved = raw ? JSON.parse(raw) : null;
+      const u = saved?.user ?? saved;
+      const id = Number(u?.userId ?? u?.id ?? 1);
+      return Number.isFinite(id) && id > 0 ? id : 1;
+    } catch {
+      return 1;
+    }
   }
 }

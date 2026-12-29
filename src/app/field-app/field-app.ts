@@ -136,7 +136,7 @@ export class FieldApp implements OnInit, OnDestroy {
       userId = localStorage.getItem('userId') ?? undefined;
     }
 
-    this.apiService.getJobs(role, userId).subscribe({
+    this.apiService.getJobs(role, userId, { date: new Date().toISOString().slice(0, 10) }).subscribe({
       next: (res) => {
         const list = Array.isArray(res)
           ? res

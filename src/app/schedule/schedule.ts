@@ -350,7 +350,7 @@ export class Schedule implements OnInit {
       }
 
       if (staffId !== null) {
-        this.api.assignJob(job.rawId, staffId).subscribe({
+        this.api.assignJob(job.rawId, staffId, this.getSessionUserId()).subscribe({
           next: () => this.fetchScheduleJobs(),
           error: () => {
             this.errorMessage = 'Failed to assign job on server.';
@@ -385,7 +385,7 @@ export class Schedule implements OnInit {
 
     job.start = Math.min(hour, 19 - job.duration);
 
-    this.api.assignJob(job.rawId, staffId).subscribe({
+    this.api.assignJob(job.rawId, staffId, this.getSessionUserId()).subscribe({
       next: () => this.fetchScheduleJobs(),
       error: () => {
         this.errorMessage = 'Failed to update job assignment.';
@@ -400,5 +400,16 @@ export class Schedule implements OnInit {
     this.activeLegendStatus = null;
     this.closeJobModal();
     this.loadStaffAndSchedule();
+  }
+  private getSessionUserId(): number {
+    try {
+      const raw = localStorage.getItem('fieldflow_session');
+      const saved = raw ? JSON.parse(raw) : null;
+      const u = saved?.user ?? saved;
+      const id = Number(u?.userId ?? u?.id ?? 1);
+      return Number.isFinite(id) && id > 0 ? id : 1;
+    } catch {
+      return 1;
+    }
   }
 }
