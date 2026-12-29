@@ -106,6 +106,10 @@ export class ApiService {
     });
   }
 
+  createJob(payload: Record<string, unknown>): Observable<unknown> {
+    return this.http.post(`${this.baseUrl}/jobs`, payload);
+  }
+
   getCustomers(): Observable<unknown> {
     return this.http.get(`${this.baseUrl}/customers`);
   }

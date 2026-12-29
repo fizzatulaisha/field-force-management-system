@@ -302,9 +302,53 @@ export class Jobs implements OnInit {
   }
 
   saveJob(): void {
-    this.actionMessage = 'Job create/edit endpoint is not wired yet; refreshing live jobs.';
-    this.closeJobModal();
-    this.loadJobs();
+    const title = (this.newJob.title || '').trim();
+    if (!title) {
+      this.actionMessage = 'Please enter a job title.';
+      this.cdr.detectChanges();
+      return;
+    }
+    if (this.editingJobId) {
+      this.actionMessage = 'Job edit endpoint is not wired yet; refreshing live jobs.';
+      this.closeJobModal();
+      this.cdr.detectChanges();
+      this.loadJobs();
+      return;
+    }
+    const matchedStaff = this.staffOptions.find(s => s.name === this.newJob.staff);
+    const payload: Record<string, unknown> = {
+      title,
+      customerName: this.newJob.customer || '',
+      siteName: this.newJob.site || '',
+      scheduledDate: this.newJob.isoDate || new Date().toISOString().slice(0, 10),
+      timeWindow: this.newJob.time || '09:00-11:00',
+      priority: this.newJob.priority || 'Normal',
+      status: this.newJob.status || 'Created',
+      staffId: matchedStaff ? matchedStaff.id : null,
+      createdBy: this.resolveSessionUserId()
+    };
+    this.isSaving = true;
+    this.actionMessage = '';
+    this.apiService.createJob(payload).subscribe({
+      next: () => {
+        this.ngZone.run(() => {
+          this.isSaving = false;
+          this.closeJobModal();
+          this.actionMessage = `Created job "".`;
+          this.cdr.detectChanges();
+          this.loadJobs();
+        });
+      },
+      error: (err: HttpErrorResponse) => {
+        this.ngZone.run(() => {
+          this.isSaving = false;
+          this.actionMessage = err.status === 400
+            ? 'Invalid job details (400). Please check required fields.'
+            : 'Failed to create job. Please try again.';
+          this.cdr.detectChanges();
+        });
+      }
+    });
   }
 
   openViewModal(job: Job): void {
