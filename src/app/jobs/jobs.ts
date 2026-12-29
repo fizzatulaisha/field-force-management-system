@@ -334,6 +334,13 @@ export class Jobs implements OnInit {
 
     this.apiService.assignJob(jobId, matched ? matched.id : '', this.resolveSessionUserId()).subscribe({
       next: () => {
+        const nextStaffId: string | number | undefined = matched ? matched.id : undefined;
+        const nextStatus = matched ? 'Assigned' : 'Created';
+        this.jobs = this.jobs.map(item =>
+          item.id === targetJob.id
+            ? { ...item, staff: newStaff, staffId: nextStaffId, status: nextStatus }
+            : item
+        );
         this.isSaving = false;
         this.showAssignModal = false;
         this.selectedJob = null;
