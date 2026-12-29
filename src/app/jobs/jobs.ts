@@ -321,6 +321,7 @@ export class Jobs implements OnInit {
       title,
       customerName: this.newJob.customer || '',
       siteName: this.newJob.site || '',
+      siteId: 1,
       scheduledDate: this.newJob.isoDate || new Date().toISOString().slice(0, 10),
       timeWindow: this.newJob.time || '09:00-11:00',
       priority: this.newJob.priority || 'Normal',

@@ -319,6 +319,7 @@ export class Dashboard implements OnInit {
     }
     const payload: Record<string, unknown> = {
       title,
+      siteId: 1,
       staffName: this.newJobStaff || 'Unassigned',
       status: 'Created'
     };
