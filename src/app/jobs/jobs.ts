@@ -394,7 +394,6 @@ export class Jobs implements OnInit {
           this.actionMessage = `Assigned ${targetJob.id} to ${newStaff}.`;
           this.cdr.markForCheck();
           this.cdr.detectChanges();
-          this.appRef.tick();
           const successBanner = this.actionMessage;
           this.loadJobs();
           this.actionMessage = successBanner;
@@ -402,13 +401,16 @@ export class Jobs implements OnInit {
         });
       },
       error: (err: HttpErrorResponse) => {
-        this.isSaving = false;
-        if (err.status === 409) {
-          this.actionMessage = 'Conflict (409): job state or assignment conflicts on the server.';
-        } else {
-          this.actionMessage = 'Failed to assign job. Please try again.';
-        }
-        this.cdr.detectChanges();
+        this.ngZone.run(() => {
+          this.isSaving = false;
+          if (err.status === 409) {
+            this.actionMessage = 'Conflict (409): job state or assignment conflicts on the server.';
+          } else {
+            this.actionMessage = 'Failed to assign job. Please try again.';
+          }
+          this.cdr.markForCheck();
+          this.cdr.detectChanges();
+        });
       }
     });
   }
