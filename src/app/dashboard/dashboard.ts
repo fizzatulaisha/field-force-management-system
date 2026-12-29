@@ -235,8 +235,29 @@ export class Dashboard implements OnInit {
     this.loadDashboardJobs();
   }
 
-  changeDemoRole(_role: string): void {
+  changeDemoRole(roleKey: string): void {
+    const profiles: Record<string, { role: string; fullName: string; email: string; userId: number }> = {
+      admin: { role: 'Administrator', fullName: 'Test Admin', email: 'admin@fieldflow.demo', userId: 1 },
+      planner: { role: 'Planner', fullName: 'Jordan Lee', email: 'planner@fieldflow.demo', userId: 3 },
+      staff: { role: 'Field Staff', fullName: 'Maya Rivera', email: 'maya@fieldflow.demo', userId: 2 }
+    };
+    const key = (roleKey || '').toLowerCase();
+    const profile = profiles[key] || profiles['admin'];
+
+    try {
+      const existing = JSON.parse(localStorage.getItem('fieldflow_session') || '{}') || {};
+      const nextSession = { ...existing, ...profile };
+      localStorage.setItem('fieldflow_session', JSON.stringify(nextSession));
+      localStorage.setItem('role', profile.role);
+      localStorage.setItem('userId', String(profile.userId));
+    } catch {
+      // ignore storage errors in restricted contexts
+    }
+
+    this.selectedDemoRole = key === 'planner' || key === 'staff' ? key : 'admin';
+    this.showDemoPopover = false;
     this.loadSessionProfile();
+    this.loadDashboardJobs();
   }
 
   toggleDemoPopover(): void {

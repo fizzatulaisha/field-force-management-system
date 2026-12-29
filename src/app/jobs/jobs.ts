@@ -338,6 +338,7 @@ export class Jobs implements OnInit {
         this.showAssignModal = false;
         this.selectedJob = null;
         this.actionMessage = `Assigned ${targetJob.id} to ${newStaff}.`;
+        this.cdr.detectChanges();
         this.loadJobs();
       },
       error: (err: HttpErrorResponse) => {

@@ -83,9 +83,15 @@ export class ApiService {
   }
 
   getPlannerJobs(startDate: string, endDate: string): Observable<unknown> {
+    let effectiveEndDate = endDate;
+    if (startDate && (!effectiveEndDate || effectiveEndDate <= startDate)) {
+      const next = new Date(startDate + 'T00:00:00Z');
+      next.setUTCDate(next.getUTCDate() + 1);
+      effectiveEndDate = next.toISOString().slice(0, 10);
+    }
     const params = new HttpParams()
       .set('startDate', startDate)
-      .set('endDate', endDate);
+      .set('endDate', effectiveEndDate);
     return this.http.get(`${this.baseUrl}/jobs/planner`, { params });
   }
 
