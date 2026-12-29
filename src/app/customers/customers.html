@@ -1,0 +1,308 @@
+
+<main class="content">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Customers</h1>
+      <p class="page-subtitle">{{ customersCountText }}</p>
+    </div>
+
+    <button
+      type="button"
+      class="btn-primary"
+      (click)="openAddCustomerModal()">
+      <span>+</span>
+      Add customer
+    </button>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"></circle>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+
+    <input
+      type="text"
+      class="search-input"
+      placeholder="Search customers"
+      [(ngModel)]="searchText">
+  </div>
+
+  <!-- CUSTOMERS TABLE -->
+  <section class="table-card">
+    <div class="table-scroll">
+
+      <table>
+        <thead>
+          <tr>
+            <th>CUSTOMER</th>
+            <th>CONTACT</th>
+            <th>PHONE</th>
+            <th>EMAIL</th>
+            <th>SITES</th>
+            <th>ACTIONS</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          <tr *ngFor="let customer of filteredCustomers">
+
+            <td class="customer-name">
+              {{ customer.name }}
+            </td>
+
+            <td>{{ customer.contact }}</td>
+            <td>{{ customer.phone }}</td>
+            <td>{{ customer.email }}</td>
+            <td>{{ customer.sites }}</td>
+
+            <td>
+              <div class="actions-group">
+
+                <button
+                  type="button"
+                  class="btn-action"
+                  (click)="openViewCustomerModal(customer)">
+                  View
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-action"
+                  (click)="openEditCustomerModal(customer)">
+                  Edit
+                </button>
+
+              </div>
+            </td>
+
+          </tr>
+
+          <!-- EMPTY STATE -->
+          <tr *ngIf="filteredCustomers.length === 0">
+            <td colspan="6" class="empty-state">
+              No customers match "{{ searchText }}".
+            </td>
+          </tr>
+
+        </tbody>
+      </table>
+
+    </div>
+  </section>
+
+</main>
+
+
+<!-- ADD / EDIT CUSTOMER MODAL -->
+<div
+  class="modal-overlay"
+  *ngIf="showCustomerFormModal"
+  (click)="closeOnOverlay($event, 'form')">
+
+  <div class="modal">
+
+    <div class="modal-header">
+      <h2 class="modal-title">
+        {{ editingCustomerId ? 'Edit customer' : 'Add customer' }}
+      </h2>
+
+      <button
+        type="button"
+        class="modal-close"
+        (click)="closeCustomerFormModal()">
+        &times;
+      </button>
+    </div>
+
+    <form (ngSubmit)="saveCustomer()" novalidate>
+
+      <!-- CUSTOMER NAME -->
+      <div class="form-group">
+        <label class="form-label">Customer / Company Name</label>
+
+        <input
+          type="text"
+          class="form-control"
+          name="company"
+          [(ngModel)]="newCustomer.name"
+          placeholder="e.g. Westbridge Properties">
+
+        <p class="field-error" *ngIf="fieldErrors['name']">
+          {{ fieldErrors['name'] }}
+        </p>
+      </div>
+
+      <!-- CONTACT -->
+      <div class="form-group">
+        <label class="form-label">Primary Contact</label>
+
+        <input
+          type="text"
+          class="form-control"
+          name="contact"
+          [(ngModel)]="newCustomer.contact"
+          placeholder="e.g. Hannah Cole">
+
+        <p class="field-error" *ngIf="fieldErrors['contact']">
+          {{ fieldErrors['contact'] }}
+        </p>
+      </div>
+
+      <!-- PHONE -->
+      <div class="form-group">
+        <label class="form-label">Phone</label>
+
+        <input
+          type="text"
+          class="form-control"
+          name="phone"
+          [(ngModel)]="newCustomer.phone"
+          placeholder="+00 555 0205">
+
+        <p class="field-error" *ngIf="fieldErrors['phone']">
+          {{ fieldErrors['phone'] }}
+        </p>
+      </div>
+
+      <!-- EMAIL -->
+      <div class="form-group">
+        <label class="form-label">Email</label>
+
+        <input
+          type="email"
+          class="form-control"
+          name="email"
+          [(ngModel)]="newCustomer.email"
+          placeholder="contact@company.demo">
+
+        <p class="field-error" *ngIf="fieldErrors['email']">
+          {{ fieldErrors['email'] }}
+        </p>
+      </div>
+
+      <!-- NUMBER OF SITES -->
+      <div class="form-group">
+        <label class="form-label">Number of Sites</label>
+
+        <input
+          type="number"
+          class="form-control"
+          name="sites"
+          [(ngModel)]="newCustomer.sites"
+          min="0">
+      </div>
+
+      <!-- MODAL BUTTONS -->
+      <div class="modal-actions">
+
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="closeCustomerFormModal()">
+          Cancel
+        </button>
+
+        <button type="submit" class="btn-primary">
+          Save customer
+        </button>
+
+      </div>
+
+    </form>
+
+  </div>
+</div>
+
+
+<!-- VIEW CUSTOMER MODAL -->
+<div
+  class="modal-overlay"
+  *ngIf="showViewCustomerModal && selectedCustomer"
+  (click)="closeOnOverlay($event, 'view')">
+
+  <div class="modal">
+
+    <div class="modal-header">
+      <h2 class="modal-title">
+        {{ selectedCustomer.name }}
+      </h2>
+
+      <button
+        type="button"
+        class="modal-close"
+        (click)="closeViewCustomerModal()">
+        &times;
+      </button>
+    </div>
+
+    <div class="detail-list">
+
+      <div class="detail-row">
+        <span class="detail-key">Customer ID</span>
+        <span class="detail-val">{{ selectedCustomer.id }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Primary Contact</span>
+        <span class="detail-val">{{ selectedCustomer.contact }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Phone</span>
+        <span class="detail-val">{{ selectedCustomer.phone }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Email</span>
+        <span class="detail-val">{{ selectedCustomer.email }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-key">Total Sites</span>
+        <span class="detail-val">{{ selectedCustomer.sites }}</span>
+      </div>
+
+      <div class="registered-sites">
+
+        <div class="detail-key">Registered Sites</div>
+
+        <div
+          class="sites-pill-list"
+          *ngIf="selectedCustomer.siteList.length > 0">
+
+          <div
+            class="site-tag"
+            *ngFor="let site of selectedCustomer.siteList">
+            {{ site }}
+          </div>
+
+        </div>
+
+        <p
+          class="no-sites"
+          *ngIf="selectedCustomer.siteList.length === 0">
+          No linked sites recorded.
+        </p>
+
+      </div>
+
+    </div>
+
+    <div class="modal-actions">
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="closeViewCustomerModal()">
+        Close
+      </button>
+    </div>
+
+  </div>
+</div>

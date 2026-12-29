@@ -1,0 +1,719 @@
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+
+    <!-- BRAND -->
+    <div class="brand">
+      <div class="brand-icon">F</div>
+      <span>FieldFlow</span>
+    </div>
+
+    <!-- WORKSPACE -->
+    <div class="sidebar-section">
+
+      <div class="sidebar-label">WORKSPACE</div>
+
+      <nav class="sidebar-nav">
+
+        <button
+          class="nav-item"
+          [class.active]="activeTab === 'Dashboard'"
+          (click)="selectTab('Dashboard')">
+          <span class="nav-icon">▦</span>
+          Dashboard
+        </button>
+
+        <button
+          class="nav-item"
+          [class.active]="activeTab === 'Jobs'"
+          (click)="selectTab('Jobs')">
+          <span class="nav-icon">▤</span>
+          Jobs
+        </button>
+
+        <button
+          class="nav-item"
+          [class.active]="activeTab === 'Schedule'"
+          (click)="selectTab('Schedule')">
+          <span class="nav-icon">▦</span>
+          Schedule
+        </button>
+
+        <button
+          class="nav-item"
+          [class.active]="activeTab === 'Live Map'"
+          (click)="selectTab('Live Map')">
+          <span class="nav-icon">◎</span>
+          Live Map
+        </button>
+
+      </nav>
+
+    </div>
+
+    <!-- MANAGEMENT -->
+    <div class="sidebar-section">
+
+      <div class="sidebar-label">MANAGEMENT</div>
+
+      <nav class="sidebar-nav">
+
+        <button
+          class="nav-item"
+          [class.active]="activeTab === 'Staff'"
+          (click)="selectTab('Staff')">
+          <span class="nav-icon">♙</span>
+          Staff
+        </button>
+
+        <button
+          class="nav-item"
+          [class.active]="activeTab === 'Customers'"
+          (click)="selectTab('Customers')">
+          <span class="nav-icon">♧</span>
+          Customers
+        </button>
+
+        <button
+          class="nav-item"
+          [class.active]="activeTab === 'Sites'"
+          (click)="selectTab('Sites')">
+          <span class="nav-icon">⌂</span>
+          Sites
+        </button>
+
+      </nav>
+
+    </div>
+
+    <!-- SIDEBAR USER -->
+    <div class="sidebar-bottom">
+
+      <div class="sidebar-user">
+
+        <div class="avatar">
+          {{ userAvatar }}
+        </div>
+
+        <div class="sidebar-user-info">
+          <strong>{{ userName }}</strong>
+          <span>{{ userRole }}</span>
+        </div>
+
+      </div>
+
+    </div>
+
+  </aside>
+
+
+  <!-- MAIN WRAPPER -->
+  <main class="main-wrapper">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+
+      <div class="topbar-page-title">
+        {{ activeTab }}
+      </div>
+
+      <div class="topbar-right">
+
+        <!-- DEMO CONTROLS -->
+        <div class="demo-controls">
+
+          <button
+            class="demo-button"
+            (click)="toggleDemoPopover()">
+
+            Demo controls
+            <span>⌄</span>
+
+          </button>
+
+          <div
+            class="demo-popover"
+            *ngIf="showDemoPopover">
+
+            <div class="popover-heading">
+              <strong>Switch demo role</strong>
+              <p>Preview the application as different users.</p>
+            </div>
+
+            <div class="role-options">
+
+              <button
+                class="role-option"
+                [class.selected]="selectedDemoRole === 'admin'"
+                (click)="changeDemoRole('admin')">
+
+                <span class="role-avatar">AM</span>
+
+                <span>
+                  <strong>Alex Morgan</strong>
+                  <small>Administrator</small>
+                </span>
+
+              </button>
+
+              <button
+                class="role-option"
+                [class.selected]="selectedDemoRole === 'planner'"
+                (click)="changeDemoRole('planner')">
+
+                <span class="role-avatar">JL</span>
+
+                <span>
+                  <strong>Jordan Lee</strong>
+                  <small>Planner</small>
+                </span>
+
+              </button>
+
+              <button
+                class="role-option"
+                [class.selected]="selectedDemoRole === 'staff'"
+                (click)="changeDemoRole('staff')">
+
+                <span class="role-avatar">MR</span>
+
+                <span>
+                  <strong>Maya Reed</strong>
+                  <small>Field Staff</small>
+                </span>
+
+              </button>
+
+            </div>
+
+            <div class="popover-divider"></div>
+
+            <button
+              class="reset-button"
+              (click)="resetDemo()">
+              Reset demo data
+            </button>
+
+          </div>
+
+        </div>
+
+        <!-- USER PROFILE -->
+        <div class="topbar-user">
+
+          <div class="avatar">
+            {{ userAvatar }}
+          </div>
+
+          <div class="topbar-user-info">
+            <strong>{{ userName }}</strong>
+            <span>{{ userRole }}</span>
+          </div>
+
+        </div>
+
+        <!-- LOGOUT -->
+        <button
+          class="logout-button"
+          (click)="logout()">
+          Log out
+        </button>
+
+      </div>
+
+    </header>
+
+
+    <!-- DASHBOARD CONTENT -->
+    <section
+      class="content-area"
+      [hidden]="activeTab !== 'Dashboard'">
+
+      <!-- PAGE HEADING -->
+      <div class="page-heading">
+
+        <div>
+          <h1>Good afternoon, {{ firstName }}.</h1>
+
+          <p>
+            Here's what's happening across your field operations today.
+          </p>
+        </div>
+
+        <button
+          class="primary-button"
+          (click)="openCreateModal()">
+
+          <span>+</span>
+          Create job
+
+        </button>
+
+      </div>
+
+
+      <!-- KPI CARDS -->
+      <div class="kpi-grid">
+
+        <!-- COMPLETED -->
+        <div
+          class="kpi-card"
+          [class.active-filter]="activeFilter === 'Completed'"
+          (click)="setFilter('Completed')">
+
+          <div class="kpi-top">
+
+            <span class="kpi-label">
+              Completed today
+            </span>
+
+            <div class="kpi-icon green-icon">✓</div>
+
+          </div>
+
+          <div class="kpi-value">
+            {{ completedCount }}
+          </div>
+
+          <div class="kpi-footer">
+            <span class="kpi-positive">Completed</span>
+            <span>jobs today</span>
+          </div>
+
+        </div>
+
+
+        <!-- IN PROGRESS -->
+        <div
+          class="kpi-card"
+          [class.active-filter]="activeFilter === 'Started'"
+          (click)="setFilter('Started')">
+
+          <div class="kpi-top">
+
+            <span class="kpi-label">
+              In progress
+            </span>
+
+            <div class="kpi-icon blue-icon">◷</div>
+
+          </div>
+
+          <div class="kpi-value">
+            {{ inProgressCount }}
+          </div>
+
+          <div class="kpi-footer">
+            <span>Currently being worked on</span>
+          </div>
+
+        </div>
+
+
+        <!-- OVERDUE -->
+        <div
+          class="kpi-card"
+          [class.active-filter]="activeFilter === 'Overdue'"
+          (click)="setFilter('Overdue')">
+
+          <div class="kpi-top">
+
+            <span class="kpi-label">
+              Overdue
+            </span>
+
+            <div class="kpi-icon red-icon">!</div>
+
+          </div>
+
+          <div class="kpi-value">
+            {{ overdueCount }}
+          </div>
+
+          <div class="kpi-footer">
+            <span class="kpi-warning">Needs attention</span>
+          </div>
+
+        </div>
+
+
+        <!-- UNASSIGNED -->
+        <div
+          class="kpi-card"
+          [class.active-filter]="activeFilter === 'Unassigned'"
+          (click)="setFilter('Unassigned')">
+
+          <div class="kpi-top">
+
+            <span class="kpi-label">
+              Unassigned
+            </span>
+
+            <div class="kpi-icon amber-icon">♧</div>
+
+          </div>
+
+          <div class="kpi-value">
+            {{ unassignedCount }}
+          </div>
+
+          <div class="kpi-footer">
+            <span>Waiting for staff assignment</span>
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- DASHBOARD GRID -->
+      <div class="dashboard-grid">
+
+        <!-- TODAY'S JOBS -->
+        <section class="jobs-card">
+
+          <div class="section-heading">
+
+            <div>
+              <h2>Today's jobs</h2>
+              <p>Overview of scheduled field work.</p>
+            </div>
+
+            <button
+              class="text-button"
+              (click)="selectTab('Jobs')">
+              View all →
+            </button>
+
+          </div>
+
+
+          <!-- JOBS TABLE -->
+          <div class="table-wrapper">
+
+            <table class="jobs-table">
+
+              <thead>
+                <tr>
+                  <th>JOB</th>
+                  <th>TITLE</th>
+                  <th>ASSIGNED STAFF</th>
+                  <th>TIME WINDOW</th>
+                  <th>STATUS</th>
+                </tr>
+              </thead>
+
+              <tbody>
+
+                <tr *ngFor="let job of filteredJobs.slice(0, 6)">
+
+                  <td class="job-id">
+                    {{ job.id }}
+                  </td>
+
+                  <td class="job-title">
+                    {{ job.title }}
+                  </td>
+
+                  <td>
+                    {{ job.staff }}
+                  </td>
+
+                  <td class="job-time">
+                    {{ job.time }}
+                  </td>
+
+                  <td>
+
+                    <button
+                      class="status-pill"
+                      [ngClass]="getStatusClass(job.status)"
+                      (click)="advanceJobStatus(job)">
+
+                      {{ job.status }}
+
+                    </button>
+
+                  </td>
+
+                </tr>
+
+                <tr *ngIf="filteredJobs.length === 0">
+
+                  <td colspan="5" class="empty-state">
+
+                    <div class="empty-icon">⌕</div>
+
+                    <strong>No jobs found</strong>
+
+                    <p>Try clearing the selected filter.</p>
+
+                    <button
+                      class="text-button"
+                      (click)="clearFilter()">
+                      Clear filter
+                    </button>
+
+                  </td>
+
+                </tr>
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+
+          <!-- TABLE FOOTER -->
+          <div class="table-footer">
+
+            Showing {{ filteredJobs.length > 6 ? 6 : filteredJobs.length }}
+            of {{ filteredJobs.length }} jobs
+
+            <button
+              class="text-button"
+              *ngIf="activeFilter"
+              (click)="clearFilter()">
+              Clear filter
+            </button>
+
+          </div>
+
+        </section>
+
+
+        <!-- RECENT ACTIVITY -->
+        <section class="activity-card">
+
+          <div class="section-heading">
+
+            <div>
+              <h2>Recent activity</h2>
+              <p>Latest updates from your team.</p>
+            </div>
+
+          </div>
+
+
+          <div class="activity-list">
+
+            <div
+              class="activity-item"
+              *ngFor="let item of activities">
+
+              <div class="activity-indicator"></div>
+
+              <div class="activity-content">
+
+                <strong>{{ item.title }}</strong>
+
+                <p>{{ item.meta }}</p>
+
+                <span class="activity-time">
+                  {{ item.time }}
+                </span>
+
+              </div>
+
+            </div>
+
+
+            <div
+              class="empty-activity"
+              *ngIf="activities.length === 0">
+
+              No recent activity.
+
+            </div>
+
+          </div>
+
+        </section>
+
+      </div>
+
+    </section>
+
+
+    <!-- JOBS COMPONENT -->
+    <div [hidden]="activeTab !== 'Jobs'">
+
+      <app-jobs></app-jobs>
+
+    </div>
+
+
+    <!-- SCHEDULE COMPONENT -->
+    <div [hidden]="activeTab !== 'Schedule'">
+
+      <app-schedule></app-schedule>
+
+    </div>
+    <!-- LIVE MAP COMPONENT -->
+    <div [hidden]="activeTab !== 'Live Map'">
+
+     <app-live-map></app-live-map>
+
+    </div>
+    <!-- STAFF COMPONENT -->
+    <div
+  class="content-area"
+  [hidden]="activeTab !== 'Staff'">
+
+  <app-staff></app-staff>
+
+</div>
+
+<!-- Customers -->
+   <div
+  class="content-area"
+  [hidden]="activeTab !== 'Customers'">
+
+  <app-customers></app-customers>
+
+</div>
+
+<!-- SITES -->
+<div class="content-area" [hidden]="activeTab !== 'Sites'">
+  <app-sites></app-sites>
+</div>
+
+
+    <!-- OTHER PAGES -->
+    <section
+      class="content-area placeholder-area"
+      [hidden]="activeTab === 'Dashboard'
+       || activeTab === 'Jobs'
+       || activeTab === 'Schedule'
+       || activeTab === 'Live Map'
+       || activeTab === 'Staff'
+       || activeTab === 'Customers'
+       || activeTab === 'Sites'">
+
+      <div class="placeholder-card">
+
+        <div class="placeholder-icon">▦</div>
+
+        <h2>{{ activeTab }}</h2>
+
+        <p>
+          The {{ activeTab }} section is coming soon.
+        </p>
+
+        <button
+          class="primary-button"
+          (click)="selectTab('Dashboard')">
+
+          Back to Dashboard
+
+        </button>
+
+      </div>
+
+    </section>
+
+  </main>
+
+</div>
+
+
+<!-- CREATE JOB MODAL -->
+<div
+  class="modal-overlay open"
+  *ngIf="showCreateModal">
+
+  <div class="modal-card">
+
+    <div class="modal-header">
+
+      <div>
+        <h2>Create new job</h2>
+        <p>Add a new field operation.</p>
+      </div>
+
+      <button
+        class="modal-close"
+        (click)="closeCreateModal()">
+        ×
+      </button>
+
+    </div>
+
+
+    <div class="modal-body">
+
+      <form (ngSubmit)="createJob()">
+
+        <div class="form-group">
+
+          <label>Job title *</label>
+
+          <input
+            type="text"
+            [(ngModel)]="newJobTitle"
+            name="title"
+            placeholder="e.g. HVAC inspection"
+            required>
+
+        </div>
+
+
+        <div class="form-group">
+
+          <label>Assigned staff</label>
+
+          <select
+            [(ngModel)]="newJobStaff"
+            name="staff">
+
+            <option value="Unassigned">Unassigned</option>
+            <option value="Daniel Okoye">Daniel Okoye</option>
+            <option value="Maya Reed">Maya Reed</option>
+            <option value="Lina Torres">Lina Torres</option>
+            <option value="Sam Patel">Sam Patel</option>
+
+          </select>
+
+        </div>
+
+
+        <div class="form-group">
+
+          <label>Time window *</label>
+
+          <input
+            type="text"
+            [(ngModel)]="newJobTime"
+            name="time"
+            placeholder="09:00–11:00"
+            required>
+
+        </div>
+
+
+        <div class="modal-footer">
+
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="closeCreateModal()">
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button">
+            Create job
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  </div>
+
+</div>
