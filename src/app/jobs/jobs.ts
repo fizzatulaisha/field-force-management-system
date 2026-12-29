@@ -354,7 +354,7 @@ export class Jobs implements OnInit {
       timeWindow,
       scheduledStart: toIso(startDt),
       scheduledEnd: toIso(endDt),
-      priority: this.newJob.priority || 'Medium',
+      priority: ({ LOW: 'LOW', NORMAL: 'MEDIUM', MEDIUM: 'MEDIUM', HIGH: 'HIGH', URGENT: 'URGENT' }[String(this.newJob.priority || 'MEDIUM').trim().toUpperCase()] ?? 'MEDIUM'),
       status: this.newJob.status || 'Created',
       staffId: matchedStaff ? matchedStaff.id : null,
       createdBy: this.resolveSessionUserId()

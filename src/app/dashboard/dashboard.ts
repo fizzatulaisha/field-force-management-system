@@ -322,6 +322,7 @@ export class Dashboard implements OnInit {
       siteId: 1,
       timeWindow: this.newJobTime || '09:00-11:00',
       staffName: this.newJobStaff || 'Unassigned',
+      priority: 'MEDIUM',
       status: 'Created'
     };
     this.apiService.createJob(payload).subscribe({
