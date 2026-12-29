@@ -312,9 +312,26 @@ export class Dashboard implements OnInit {
   }
 
   createJob(): void {
-    this.statusNotice = 'Create job endpoint is not wired yet; refreshing live jobs.';
-    this.closeCreateModal();
-    this.loadDashboardJobs();
+    const title = (this.newJobTitle || '').trim();
+    if (!title) {
+      this.statusNotice = 'Please enter a job title.';
+      return;
+    }
+    const payload: Record<string, unknown> = {
+      title,
+      staffName: this.newJobStaff || 'Unassigned',
+      status: 'Created'
+    };
+    this.apiService.createJob(payload).subscribe({
+      next: () => {
+        this.statusNotice = `Created job ${title}.`;
+        this.closeCreateModal();
+        this.loadDashboardJobs();
+      },
+      error: () => {
+        this.statusNotice = 'Failed to create job. Please try again.';
+      }
+    });
   }
 
   resetDemo(): void {
