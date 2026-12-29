@@ -80,7 +80,7 @@ export class Jobs implements OnInit {
       staff: 'Unassigned',
       isoDate: '2026-12-09',
       time: '09:00–11:00',
-      priority: 'Normal',
+      priority: 'Medium',
       status: 'Created'
     };
   }
@@ -228,7 +228,7 @@ export class Jobs implements OnInit {
       staffId,
       isoDate,
       time: this.formatTimeRange(scheduledStart, scheduledEnd, raw?.timeSlot ?? raw?.time),
-      priority: String(raw?.priority ?? 'Normal'),
+      priority: String(raw?.priority ?? 'Medium'),
       status: String(raw?.status ?? 'Created')
     };
   }
@@ -354,7 +354,7 @@ export class Jobs implements OnInit {
       timeWindow,
       scheduledStart: toIso(startDt),
       scheduledEnd: toIso(endDt),
-      priority: this.newJob.priority || 'Normal',
+      priority: this.newJob.priority || 'Medium',
       status: this.newJob.status || 'Created',
       staffId: matchedStaff ? matchedStaff.id : null,
       createdBy: this.resolveSessionUserId()
