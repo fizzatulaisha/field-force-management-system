@@ -320,6 +320,7 @@ export class Dashboard implements OnInit {
     const payload: Record<string, unknown> = {
       title,
       siteId: 1,
+      timeWindow: this.newJobTime || '09:00-11:00',
       staffName: this.newJobStaff || 'Unassigned',
       status: 'Created'
     };
