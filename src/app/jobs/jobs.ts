@@ -317,13 +317,43 @@ export class Jobs implements OnInit {
       return;
     }
     const matchedStaff = this.staffOptions.find(s => s.name === this.newJob.staff);
+    const scheduledDate = (this.newJob.isoDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const timeWindow = this.newJob.time || '09:00-11:00';
+    const [rawStart, rawEnd] = timeWindow.split(/\s*(?:-|–|—|to)\s*/i);
+    const toMinutes = (token: string | undefined, fallback: number): number => {
+      if (!token) return fallback;
+      const cleaned = token.trim().toUpperCase();
+      const ampm = cleaned.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/);
+      if (ampm) {
+        let h = Number(ampm[1]);
+        const m = Number(ampm[2] ?? '0');
+        if (ampm[3] === 'PM' && h < 12) h += 12;
+        if (ampm[3] === 'AM' && h === 12) h = 0;
+        return h * 60 + m;
+      }
+      const h24 = cleaned.match(/^(\d{1,2}):(\d{2})$/);
+      return h24 ? Number(h24[1]) * 60 + Number(h24[2]) : fallback;
+    };
+    const startMin = toMinutes(rawStart, 9 * 60);
+    const endMin = toMinutes(rawEnd, startMin + 120);
+    const [y, mo, d] = scheduledDate.split('-').map(Number);
+    const base = (y && mo && d) ? new Date(y, mo - 1, d, 0, 0, 0, 0) : new Date();
+    const startDt = new Date(base.getTime() + startMin * 60000);
+    let endDt = new Date(base.getTime() + endMin * 60000);
+    if (endDt.getTime() <= startDt.getTime()) {
+      endDt = new Date(endDt.getTime() + 24 * 60 * 60 * 1000);
+    }
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const toIso = (dt: Date) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}:00`;
     const payload: Record<string, unknown> = {
       title,
       customerName: this.newJob.customer || '',
       siteName: this.newJob.site || '',
       siteId: 1,
-      scheduledDate: this.newJob.isoDate || new Date().toISOString().slice(0, 10),
-      timeWindow: this.newJob.time || '09:00-11:00',
+      scheduledDate,
+      timeWindow,
+      scheduledStart: toIso(startDt),
+      scheduledEnd: toIso(endDt),
       priority: this.newJob.priority || 'Normal',
       status: this.newJob.status || 'Created',
       staffId: matchedStaff ? matchedStaff.id : null,
