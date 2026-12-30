@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -53,7 +53,10 @@ export class LiveMap implements OnInit, OnDestroy {
 
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private api: ApiService) {}
+  constructor(
+    private api: ApiService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit(): void {
     this.loadMapData();
@@ -111,7 +114,7 @@ export class LiveMap implements OnInit, OnDestroy {
           };
         });
 
-        const rawUsers = this.extractArray(users);
+        const rawUsers = this.extractArray(users).filter((u) => u['role'] === 'FIELD_STAFF');
         const baseStaff: StaffMember[] = rawUsers
           .map((u, idx) => {
             const userId = Number(u['userId'] ?? u['id'] ?? NaN);
@@ -141,10 +144,12 @@ export class LiveMap implements OnInit, OnDestroy {
         this.staffList = baseStaff;
         this.isLoading = false;
         this.refreshStaffLocations();
+        this.cdr.markForCheck();
       },
       error: () => {
         this.isLoading = false;
         this.errorMessage = 'Failed to load map sites and staff.';
+        this.cdr.markForCheck();
       }
     });
   }
@@ -189,6 +194,8 @@ export class LiveMap implements OnInit, OnDestroy {
           lastUpdated: ping.recordedAt || 'Just now'
         };
       });
+
+      this.cdr.markForCheck();
     });
   }
 

@@ -37,6 +37,7 @@ export class Sites implements OnInit {
   fieldErrors: { [key: string]: string } = {};
 
   customers: string[] = [];
+  customerList: any[] = [];
   customerLoadError = '';
   isLoadingCustomers = false;
 
@@ -48,7 +49,6 @@ export class Sites implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.loadSites();
     this.loadCustomerNames();
   }
 
@@ -60,11 +60,13 @@ export class Sites implements OnInit {
       next: (res) => {
         const list = this.extractArray(res);
         this.sites = list.map((raw: any, idx: number) => ({
-          id: String(raw?.id ?? `ST-${String(idx + 1).padStart(2, '0')}`),
-          address: String(raw?.address ?? raw?.name ?? 'Unnamed site'),
-          customer: String(raw?.customerName ?? raw?.customer?.name ?? raw?.customer ?? '—'),
-          lat: raw?.lat !== undefined && raw?.lat !== null ? String(raw.lat) : '0.0000',
-          lng: raw?.lng !== undefined && raw?.lng !== null ? String(raw.lng) : '0.0000',
+          id: String(raw?.siteId ?? raw?.id ?? `ST-${String(idx + 1).padStart(2, '0')}`),
+          address: String(raw?.address ?? raw?.siteName ?? raw?.name ?? 'Unnamed site'),
+          customer:
+            this.customerList.find((c: any) => c.customerId === raw?.customerId)?.name ??
+            String(raw?.customerName ?? raw?.customer?.name ?? '—'),
+          lat: raw?.latitude !== undefined && raw?.latitude !== null ? String(raw.latitude) : '0.0000',
+          lng: raw?.longitude !== undefined && raw?.longitude !== null ? String(raw.longitude) : '0.0000',
           notes: String(raw?.notes ?? 'Standard site access.')
         }));
         this.nextSiteNum = this.sites.length + 1;
@@ -90,6 +92,8 @@ export class Sites implements OnInit {
     this.apiService.getCustomers().subscribe({
       next: (res) => {
         const list = this.extractArray(res);
+        this.loadSites();
+        this.customerList = list;
         this.customers = list
           .map((c: any) =>
             String(
@@ -109,12 +113,14 @@ export class Sites implements OnInit {
         this.cdr.detectChanges();
       },
       error: (err: HttpErrorResponse) => {
+        this.customerList = [];
         this.customers = [];
         this.isLoadingCustomers = false;
         this.customerLoadError =
           err?.status === 404
             ? 'Customers endpoint (/api/customers) is not available on the backend yet.'
             : 'Could not load customers from the server.';
+        this.loadSites();
         this.cdr.detectChanges();
       }
     });
@@ -171,6 +177,7 @@ export class Sites implements OnInit {
     this.showSiteFormModal = true;
     this.loadCustomerNames();
   }
+
   openEditSiteModal(site: Site) {
     this.editingSiteId = site.id;
 
@@ -195,10 +202,11 @@ export class Sites implements OnInit {
 
   saveSite() {
     const address = this.newSite.address.trim();
-    const customer = this.newSite.customer;
-    const latValue = Number(this.newSite.lat);
-    const lngValue = Number(this.newSite.lng);
-    const notes = this.newSite.notes.trim() || 'Standard site access.';
+    const customerId = this.customerList.find(
+      (c: any) => c.name === this.newSite.customer
+    )?.customerId;
+    const latitude = Number(this.newSite.lat);
+    const longitude = Number(this.newSite.lng);
 
     this.fieldErrors = {};
 
@@ -206,56 +214,44 @@ export class Sites implements OnInit {
       this.fieldErrors['address'] = 'Site address is required.';
     }
 
-    if (!customer) {
+    if (!customerId) {
       this.fieldErrors['customer'] = 'Please select a customer.';
     }
 
     if (
       this.newSite.lat === '' ||
-      !Number.isFinite(latValue) ||
-      latValue < -90 ||
-      latValue > 90
+      !Number.isFinite(latitude) ||
+      Math.abs(latitude) > 90
     ) {
       this.fieldErrors['lat'] = 'Enter a valid latitude between -90 and 90.';
     }
 
     if (
       this.newSite.lng === '' ||
-      !Number.isFinite(lngValue) ||
-      lngValue < -180 ||
-      lngValue > 180
+      !Number.isFinite(longitude) ||
+      Math.abs(longitude) > 180
     ) {
       this.fieldErrors['lng'] = 'Enter a valid longitude between -180 and 180.';
     }
 
     if (Object.keys(this.fieldErrors).length > 0) return;
 
-    const lat = latValue.toFixed(4);
-    const lng = lngValue.toFixed(4);
+    const body = {
+      customerId,
+      siteName: address.slice(0, 150),
+      address,
+      latitude,
+      longitude
+    };
 
-    if (this.editingSiteId) {
-      const site = this.sites.find(s => s.id === this.editingSiteId);
-      if (site) {
-        site.address = address;
-        site.customer = customer;
-        site.lat = lat;
-        site.lng = lng;
-        site.notes = notes;
-      }
-    } else {
-      const newId = `ST-${String(this.nextSiteNum++).padStart(2, '0')}`;
-      this.sites.push({
-        id: newId,
-        address,
-        customer,
-        lat,
-        lng,
-        notes
-      });
-      this.state = 'ready';
-    }
-
-    this.closeSiteFormModal();
+    this.apiService.save('sites', body, this.editingSiteId).subscribe({
+      next: () => {
+        this.closeSiteFormModal();
+        this.loadSites();
+      },
+      error: (e: HttpErrorResponse) =>
+        alert(e.error?.message ?? 'Could not save site.')
+    });
   }
 
   openViewSiteModal(site: Site) {

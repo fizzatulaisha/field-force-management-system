@@ -208,23 +208,10 @@
       </div>
 
       <div class="form-group">
-        <label>Customer *</label>
-        <input
-          type="text"
-          name="customer"
-          [(ngModel)]="newJob.customer"
-          placeholder="Customer name"
-          required>
-      </div>
-
-      <div class="form-group">
-        <label>Site address *</label>
-        <input
-          type="text"
-          name="site"
-          [(ngModel)]="newJob.site"
-          placeholder="Enter site address"
-          required>
+        <label>Site *</label>
+        <select name="siteId" [(ngModel)]="newJob.siteId" required>
+          <option *ngFor="let s of sites" [ngValue]="s.siteId">{{ s.siteName }}</option>
+        </select>
       </div>
 
       <div class="form-row">

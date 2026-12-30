@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api.service';
@@ -72,7 +72,7 @@ export class Schedule implements OnInit {
   private userNameById = new Map<number, string>();
   private userIdByName = new Map<string, number>();
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService, private cdr: ChangeDetectorRef) {}
 
   ngOnInit(): void {
     this.loadStaffAndSchedule();
@@ -115,7 +115,7 @@ export class Schedule implements OnInit {
 
         const options: string[] = ['Unassigned'];
 
-        for (const u of users) {
+        for (const u of users.filter((x) => x['role'] === 'FIELD_STAFF')) {
           const id = Number(u['userId'] ?? u['id'] ?? NaN);
           const name = String(u['fullName'] ?? u['name'] ?? u['email'] ?? '').trim();
           if (!Number.isNaN(id) && name) {
@@ -132,6 +132,7 @@ export class Schedule implements OnInit {
       },
       error: () => {
         this.isLoading = false;
+        this.cdr.markForCheck();
         this.errorMessage = 'Failed to load staff list from backend.';
       }
     });
@@ -141,7 +142,7 @@ export class Schedule implements OnInit {
     const rangeStart = this.currentView === 'day' ? this.currentDate : this.weekDates[0];
     const rangeEnd = this.currentView === 'day' ? this.currentDate : this.weekDates[6];
     const startDate = this.toISODate(rangeStart);
-    const endDate = this.toISODate(rangeEnd);
+    const endDate = this.toISODate(this.addDays(rangeEnd, 1));
 
     this.isLoading = true;
     this.errorMessage = null;
@@ -151,10 +152,12 @@ export class Schedule implements OnInit {
         const rawJobs = this.extractArray(res);
         this.jobs = rawJobs.map((j, idx) => this.mapApiJob(j, idx, startDate));
         this.isLoading = false;
+        this.cdr.markForCheck();
       },
       error: () => {
         this.jobs = [];
         this.isLoading = false;
+        this.cdr.markForCheck();
         this.errorMessage = 'Failed to load planner jobs.';
       }
     });
@@ -343,6 +346,10 @@ export class Schedule implements OnInit {
     const staff = this.formJob.staff;
     const staffId = this.userIdByName.get(staff) ?? null;
 
+    if (!this.editingJobId) {
+      alert('Create new jobs from the Jobs page.');
+    }
+
     if (this.editingJobId) {
       const job = this.jobs.find((item) => item.id === this.editingJobId);
       if (!job) {
@@ -401,6 +408,7 @@ export class Schedule implements OnInit {
     this.closeJobModal();
     this.loadStaffAndSchedule();
   }
+
   private getSessionUserId(): number {
     try {
       const raw = localStorage.getItem('fieldflow_session');

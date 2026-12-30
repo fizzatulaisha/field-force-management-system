@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { OfflineQueueService } from './offline-queue.service';
 import { ReportApiService } from './report-api.service';
+import { ApiService } from './api.service';
 
 @Injectable({
   providedIn: 'root'
@@ -16,7 +17,8 @@ export class OfflineSyncService {
 
   constructor(
     private offlineQueue: OfflineQueueService,
-    private reportApi: ReportApiService
+    private reportApi: ReportApiService,
+    private api: ApiService
   ) {
     window.addEventListener('online', () => {
       void this.syncPendingReports();
@@ -57,6 +59,16 @@ export class OfflineSyncService {
               report.requestId
             )
           );
+
+          await firstValueFrom(
+            this.api.changeStatus(
+              report.payload.jobId,
+              'COMPLETED',
+              report.payload.submittedBy
+            )
+          ).catch((e: HttpErrorResponse) => {
+            if (e.status !== 409) throw e;
+          });
 
           await this.offlineQueue.removeRequest(report.requestId);
           this.failureCounts.delete(report.requestId);

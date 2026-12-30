@@ -49,7 +49,7 @@ export class App implements OnInit {
   }
 
   get isFieldStaff(): boolean {
-    return this.currentRole === 'Field Staff';
+    return this.currentRole.toUpperCase().replace(/\s+/g, '_') === 'FIELD_STAFF';
   }
 
   onLoginSuccess(): void {

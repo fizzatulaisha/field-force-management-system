@@ -17,6 +17,7 @@ interface Job {
   staff: string;
   time: string;
   status: string;
+  overdue?: boolean;
 }
 
 interface Activity {
@@ -76,7 +77,7 @@ export class Dashboard implements OnInit {
   }
 
   get overdueCount(): number {
-    return this.jobs.filter(job => job.status === 'Overdue').length;
+    return this.jobs.filter(job => Boolean(job.overdue)).length;
   }
 
   get unassignedCount(): number {
@@ -91,7 +92,7 @@ export class Dashboard implements OnInit {
       return this.jobs.filter(job => job.staff === 'Unassigned');
     }
     if (this.activeFilter === 'Overdue') {
-      return this.jobs.filter(job => job.status === 'Overdue');
+      return this.jobs.filter(job => Boolean(job.overdue));
     }
     return this.jobs;
   }
@@ -175,7 +176,11 @@ export class Dashboard implements OnInit {
       return;
     }
 
-    this.apiService.getJobs(role, userId, { date: new Date().toISOString().slice(0, 10), startDate: new Date().toISOString().slice(0, 10), endDate: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10) }).subscribe({
+    this.apiService.getJobs(role, userId, {
+      date: new Date().toISOString().slice(0, 10),
+      startDate: new Date().toISOString().slice(0, 10),
+      endDate: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10)
+    }).subscribe({
       next: (res) => {
         const list = Array.isArray(res)
           ? res
@@ -198,13 +203,22 @@ export class Dashboard implements OnInit {
             raw?.staff?.name ||
             (assignedTo ? `Staff #${assignedTo}` : 'Unassigned');
 
+          const status = String(raw?.status ?? 'Created');
+          const scheduledEnd = raw?.scheduledEnd ? new Date(raw.scheduledEnd) : null;
+          const isOverdue =
+            scheduledEnd !== null &&
+            !Number.isNaN(scheduledEnd.getTime()) &&
+            scheduledEnd < new Date() &&
+            !['Completed', 'Failed'].includes(status);
+
           return {
             id: `J-${rawId}`,
             rawId,
             title: String(raw?.title ?? 'Untitled job'),
             staff: String(staffName || 'Unassigned'),
             time: this.formatTimeRange(raw?.scheduledStart, raw?.scheduledEnd, raw?.timeSlot ?? raw?.time),
-            status: String(raw?.status ?? 'Created')
+            status,
+            overdue: isOverdue
           };
         });
 
