@@ -53,3 +53,7 @@ Thumbs.db
 # Logs and local files
 *.log
 *.DS_Store
+
+# Local database backups
+field_force_db_full_setup.sql
+field_force_db_test_dump.sql
