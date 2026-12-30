@@ -57,3 +57,6 @@ Thumbs.db
 # Local database backups
 field_force_db_full_setup.sql
 field_force_db_test_dump.sql
+
+# Local backup files
+*.backup
