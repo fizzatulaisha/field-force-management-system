@@ -4,3 +4,9 @@
 *.user
 *.suo
 **/appsettings.Development.json
+# Local database backup
+field_force_db_full_setup.sql
+
+# Local backup files
+*.backup
+field_force_db_test_dump.sql
