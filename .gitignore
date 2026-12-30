@@ -1,12 +1,8 @@
-# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
-
-# Compiled output
+# Frontend - Angular
 /dist
 /tmp
 /out-tsc
 /bazel-out
-
-# Node
 /node_modules
 npm-debug.log
 yarn-error.log
@@ -19,8 +15,6 @@ yarn-error.log
 *.launch
 .settings/
 *.sublime-workspace
-
-# Visual Studio Code
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
@@ -29,10 +23,10 @@ yarn-error.log
 !.vscode/mcp.json
 .history/*
 
-# Miscellaneous
+# Frontend miscellaneous
 /.angular/cache
 .sass-cache/
-/connect.lock
+connect.lock
 /coverage
 /libpeerconnection.log
 testem.log
@@ -48,6 +42,14 @@ Thumbs.db
 .env.*
 !.env.example
 
-# Build and local files
+# Backend - .NET
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+**/appsettings.Development.json
+
+# Logs and local files
 *.log
-.DS_Store
+*.DS_Store
