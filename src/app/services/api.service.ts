@@ -1,3 +1,4 @@
+
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -42,7 +43,10 @@ export class ApiService {
   constructor(private http: HttpClient) {}
 
   login(payload: LoginRequest): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(`${this.baseUrl}/auth/login`, payload);
+    return this.http.post<LoginResponse>(
+      `${this.baseUrl}/auth/login`,
+      payload
+    );
   }
 
   save(path: string, body: object, id?: string | null): Observable<unknown> {
@@ -52,7 +56,10 @@ export class ApiService {
   }
 
   deactivate(path: string, id: string): Observable<unknown> {
-    return this.http.patch(`${this.baseUrl}/${path}/${id}/deactivate`, {});
+    return this.http.patch(
+      `${this.baseUrl}/${path}/${id}/deactivate`,
+      {}
+    );
   }
 
   changeStatus(
@@ -69,7 +76,10 @@ export class ApiService {
   }
 
   setDuty(onDuty: boolean): Observable<unknown> {
-    return this.http.put(`${this.baseUrl}/location/duty`, { onDuty });
+    return this.http.put(
+      `${this.baseUrl}/location/duty`,
+      { onDuty }
+    );
   }
 
   getJobs(
@@ -88,38 +98,57 @@ export class ApiService {
       normalizedRole === 'FIELDSTAFF'
     ) {
       const staffId = userId ?? '';
+
       if (!staffId) {
         throw new Error('Missing userId for FIELD_STAFF jobs request.');
       }
+
       const date = options?.date || new Date().toISOString().slice(0, 10);
       const params = new HttpParams().set('date', date);
-      return this.http.get(`${this.baseUrl}/jobs/staff/${staffId}`, { params });
+
+      return this.http.get(
+        `${this.baseUrl}/jobs/staff/${staffId}`,
+        { params }
+      );
     }
 
     if (normalizedRole === 'PLANNER') {
-      const startDate = options?.startDate || new Date().toISOString().slice(0, 10);
+      const startDate =
+        options?.startDate || new Date().toISOString().slice(0, 10);
       const endDate = options?.endDate || startDate;
+
       return this.getPlannerJobs(startDate, endDate);
     }
 
-    if (normalizedRole === 'ADMIN' || normalizedRole === 'ADMINISTRATOR') {
+    if (
+      normalizedRole === 'ADMIN' ||
+      normalizedRole === 'ADMINISTRATOR'
+    ) {
       return this.http.get(`${this.baseUrl}/jobs`);
     }
 
-    throw new Error(`Unsupported or missing role for getJobs: ${role || '(empty)'}`);
+    throw new Error(
+      `Unsupported or missing role for getJobs: ${role || '(empty)'}`
+    );
   }
 
   getPlannerJobs(startDate: string, endDate: string): Observable<unknown> {
     let effectiveEndDate = endDate;
+
     if (startDate && (!effectiveEndDate || effectiveEndDate <= startDate)) {
       const next = new Date(startDate + 'T00:00:00Z');
       next.setUTCDate(next.getUTCDate() + 1);
       effectiveEndDate = next.toISOString().slice(0, 10);
     }
+
     const params = new HttpParams()
       .set('startDate', startDate)
       .set('endDate', effectiveEndDate);
-    return this.http.get(`${this.baseUrl}/jobs/planner`, { params });
+
+    return this.http.get(
+      `${this.baseUrl}/jobs/planner`,
+      { params }
+    );
   }
 
   assignJob(
@@ -127,10 +156,16 @@ export class ApiService {
     staffId: number | string,
     changedBy: number | string
   ): Observable<unknown> {
-    return this.http.put(`${this.baseUrl}/jobs/${jobId}/assign`, {
-      staffId,
-      changedBy
-    });
+    return this.http.put(
+      `${this.baseUrl}/jobs/${encodeURIComponent(String(jobId))}/assign`,
+      {
+        staffId: Number(staffId),
+        changedBy: Number(changedBy)
+      },
+      {
+        responseType: 'text'
+      }
+    );
   }
 
   createJob(payload: Record<string, unknown>): Observable<unknown> {
@@ -153,16 +188,26 @@ export class ApiService {
     return this.http.post(`${this.baseUrl}/location`, payload);
   }
 
-  getLatestLocation(userId: number | string): Observable<LocationPingResponse> {
+  getLatestLocation(
+    userId: number | string
+  ): Observable<LocationPingResponse> {
     return this.http.get<LocationPingResponse>(
       `${this.baseUrl}/location/${encodeURIComponent(String(userId))}/latest`
     );
   }
 
-  submitReport(payload: ReportPayload, requestId: string): Observable<unknown> {
+  submitReport(
+    payload: ReportPayload,
+    requestId: string
+  ): Observable<unknown> {
     const headers = new HttpHeaders({
       'Idempotency-Key': requestId
     });
-    return this.http.post(`${this.baseUrl}/reports`, payload, { headers });
+
+    return this.http.post(
+      `${this.baseUrl}/reports`,
+      payload,
+      { headers }
+    );
   }
 }
