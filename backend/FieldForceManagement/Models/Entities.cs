@@ -1,3 +1,4 @@
+
 namespace FieldForceManagement.Models;
 
 public class User
@@ -53,4 +54,10 @@ public class Job
     public string Status { get; set; } = "CREATED";
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+
+    public string? SiteName { get; set; }
+    public string? SiteAddress { get; set; }
+    public string? CustomerName { get; set; }
+    public string? AssignedStaffName { get; set; }
+    public string? CreatedByName { get; set; }
 }

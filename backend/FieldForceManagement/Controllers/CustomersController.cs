@@ -8,29 +8,25 @@ namespace FieldForceManagement.Controllers;
 
 [ApiController]
 [Route("api/customers")]
-[Authorize(Roles = "ADMIN")]
+[Authorize(Roles = "ADMIN,PLANNER")]
 public class CustomersController(CustomerRepository repo) : ControllerBase
 {
-    // GET: api/customers
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
         return Ok(await repo.GetAll());
     }
 
-    // GET: api/customers/5
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id)
     {
         var customer = await repo.Get(id);
 
-        return customer is null
-            ? NotFound()
-            : Ok(customer);
+        return customer is null ? NotFound() : Ok(customer);
     }
 
-    // POST: api/customers
     [HttpPost]
+    [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> Create(CreateCustomerRequest request)
     {
         var id = await repo.Create(request);
@@ -42,8 +38,8 @@ public class CustomersController(CustomerRepository repo) : ControllerBase
         );
     }
 
-    // PUT: api/customers/5
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> Update(
         int id,
         UpdateCustomerRequest request)
@@ -53,8 +49,8 @@ public class CustomersController(CustomerRepository repo) : ControllerBase
             : NotFound();
     }
 
-    // PATCH: api/customers/5/deactivate
     [HttpPatch("{id:int}/deactivate")]
+    [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> Deactivate(int id)
     {
         return await repo.Deactivate(id)
