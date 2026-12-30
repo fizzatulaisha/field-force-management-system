@@ -1,3 +1,4 @@
+
 import {
   Component,
   ElementRef,
@@ -113,11 +114,18 @@ export class FieldApp implements OnInit, OnDestroy {
           reason
         )
       );
+
       job.status = status;
       this.cdr.markForCheck();
       return true;
-    } catch {
-      this.showError('Could not update the job on the server.');
+
+    } catch (error: any) {
+      const serverMessage =
+        error?.error?.message ||
+        error?.error ||
+        'Could not update the job on the server.';
+
+      this.showError(String(serverMessage));
       this.cdr.markForCheck();
       return false;
     }
@@ -162,16 +170,25 @@ export class FieldApp implements OnInit, OnDestroy {
       clearInterval(this.jobsRefreshTimer);
       this.jobsRefreshTimer = null;
     }
+
     document.removeEventListener('visibilitychange', this.onVisibilityOrFocus);
     window.removeEventListener('focus', this.onVisibilityOrFocus);
   }
 
   private loadSessionProfile(): void {
     try {
-      const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
+      const saved = JSON.parse(
+        localStorage.getItem('fieldflow_session') || 'null'
+      );
+
       if (saved) {
-        this.staffName = String(saved.fullName || saved.email || 'Field Staff');
-        this.staffRole = String(saved.role || 'Field Technician');
+        this.staffName = String(
+          saved.fullName || saved.email || 'Field Staff'
+        );
+
+        this.staffRole = String(
+          saved.role || 'Field Technician'
+        );
       }
     } catch {
       // Ignore malformed session
@@ -180,9 +197,14 @@ export class FieldApp implements OnInit, OnDestroy {
 
   loadAssignedJobs(silent = false): void {
     if (this.isLoadingJobs) return;
+
     this.isLoadingJobs = true;
 
-    const hasModalOpen = this.showJobDetails || this.showFailureModal || this.showReportModal;
+    const hasModalOpen =
+      this.showJobDetails ||
+      this.showFailureModal ||
+      this.showReportModal;
+
     const shouldShowLoadingState = !silent && !hasModalOpen;
 
     if (shouldShowLoadingState) {
@@ -192,81 +214,139 @@ export class FieldApp implements OnInit, OnDestroy {
 
     let role = '';
     let userId;
+
     try {
-      const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
-      role = String(saved?.role ?? localStorage.getItem('role') ?? '').trim();
-      userId = saved?.userId ?? saved?.id ?? localStorage.getItem('userId') ?? undefined;
+      const saved = JSON.parse(
+        localStorage.getItem('fieldflow_session') || 'null'
+      );
+
+      role = String(
+        saved?.role ?? localStorage.getItem('role') ?? ''
+      ).trim();
+
+      userId =
+        saved?.userId ??
+        saved?.id ??
+        localStorage.getItem('userId') ??
+        undefined;
+
     } catch {
       role = String(localStorage.getItem('role') ?? '').trim();
       userId = localStorage.getItem('userId') ?? undefined;
     }
 
-    this.apiService.getJobs(role, userId, { date: new Date().toLocaleDateString('en-CA') }).subscribe({
-      next: (res) => {
-        const list = Array.isArray(res)
-          ? res
-          : Array.isArray((res as any)?.items)
-          ? (res as any).items
-          : Array.isArray((res as any)?.data)
-          ? (res as any).data
-          : [];
+    this.apiService
+      .getJobs(
+        role,
+        userId,
+        { date: new Date().toLocaleDateString('en-CA') }
+      )
+      .subscribe({
+        next: (res) => {
+          const list = Array.isArray(res)
+            ? res
+            : Array.isArray((res as any)?.items)
+              ? (res as any).items
+              : Array.isArray((res as any)?.data)
+                ? (res as any).data
+                : [];
 
-        const previousFailureReasons = new Map(
-          this.jobs
-            .filter(j => j.failureReason)
-            .map(j => [j.id, j.failureReason as string])
-        );
+          const previousFailureReasons = new Map(
+            this.jobs
+              .filter(j => j.failureReason)
+              .map(j => [j.id, j.failureReason as string])
+          );
 
-        const mappedJobs: FieldJob[] = list.map((raw: any, idx: number) => {
-          const statusVal = String(raw?.status || 'Assigned');
-          const normalizedStatus: FieldJob['status'] =
-            statusVal === 'Started' || statusVal === 'Completed' || statusVal === 'Failed'
-              ? statusVal
-              : 'Assigned';
+          const mappedJobs: FieldJob[] = list.map(
+            (raw: any, idx: number) => {
 
-          const id = `J-${raw?.id ?? raw?.jobId ?? idx + 1}`;
-          return {
-            id,
-            title: String(raw?.title || 'Untitled job'),
-            customer: String(raw?.customerName ?? raw?.customer?.name ?? raw?.customer ?? '—'),
-            address: String(raw?.siteAddress ?? raw?.site?.address ?? raw?.address ?? '—'),
-            contact: String(raw?.contactName ?? '—'),
-            phone: String(raw?.contactPhone ?? '—'),
-            description: String(raw?.description ?? 'Assigned field task.'),
-            date: String(raw?.date ?? 'Today'),
-            time: String(raw?.timeSlot ?? raw?.time ?? '—'),
-            priority: String(raw?.priority ?? 'Normal'),
-            status: normalizedStatus,
-            failureReason: raw?.failureReason ?? previousFailureReasons.get(id)
-          };
-        });
+              // Normalize backend status.
+              // Backend may return STARTED, ASSIGNED, etc.
+              const statusVal = String(
+                raw?.status ?? 'ASSIGNED'
+              ).trim().toUpperCase();
 
-        this.jobs = mappedJobs;
-        if (this.selectedJob) {
-          this.selectedJob = this.jobs.find(j => j.id === this.selectedJob?.id) ?? this.selectedJob;
+              const statusMap: Record<string, FieldJob['status']> = {
+                CREATED: 'Assigned',
+                ASSIGNED: 'Assigned',
+                STARTED: 'Started',
+                COMPLETED: 'Completed',
+                FAILED: 'Failed'
+              };
+
+              const normalizedStatus: FieldJob['status'] =
+                statusMap[statusVal] ?? 'Assigned';
+
+              const id = `J-${raw?.id ?? raw?.jobId ?? idx + 1}`;
+
+              return {
+                id,
+                title: String(raw?.title || 'Untitled job'),
+                customer: String(
+                  raw?.customerName ??
+                  raw?.customer?.name ??
+                  raw?.customer ??
+                  '—'
+                ),
+                address: String(
+                  raw?.siteAddress ??
+                  raw?.site?.address ??
+                  raw?.address ??
+                  '—'
+                ),
+                contact: String(raw?.contactName ?? '—'),
+                phone: String(raw?.contactPhone ?? '—'),
+                description: String(
+                  raw?.description ?? 'Assigned field task.'
+                ),
+                date: String(raw?.date ?? 'Today'),
+                time: String(raw?.timeSlot ?? raw?.time ?? '—'),
+                priority: String(raw?.priority ?? 'Normal'),
+                status: normalizedStatus,
+                failureReason:
+                  raw?.failureReason ?? previousFailureReasons.get(id)
+              };
+            }
+          );
+
+          this.jobs = mappedJobs;
+
+          if (this.selectedJob) {
+            this.selectedJob =
+              this.jobs.find(j => j.id === this.selectedJob?.id) ??
+              this.selectedJob;
+          }
+
+          this.state = this.jobs.length > 0 ? 'ready' : 'empty';
+          this.loadError = '';
+          this.isLoadingJobs = false;
+
+          this.cdr.detectChanges();
+        },
+
+        error: () => {
+          this.isLoadingJobs = false;
+
+          if (!silent && this.jobs.length === 0) {
+            this.jobs = [];
+            this.state = 'error';
+            this.loadError =
+              'Unable to load assigned jobs from backend.';
+          }
+
+          this.cdr.detectChanges();
         }
-
-        this.state = this.jobs.length > 0 ? 'ready' : 'empty';
-        this.loadError = '';
-        this.isLoadingJobs = false;
-        this.cdr.detectChanges();
-      },
-      error: () => {
-        this.isLoadingJobs = false;
-        if (!silent && this.jobs.length === 0) {
-          this.jobs = [];
-          this.state = 'error';
-          this.loadError = 'Unable to load assigned jobs from backend.';
-        }
-        this.cdr.detectChanges();
-      }
-    });
+      });
   }
 
   async refreshQueueCount(): Promise<void> {
     try {
-      const pending = await this.offlineQueue.getPendingRequests();
-      this.pendingQueueCount = Array.isArray(pending) ? pending.length : 0;
+      const pending =
+        await this.offlineQueue.getPendingRequests();
+
+      this.pendingQueueCount =
+        Array.isArray(pending) ? pending.length : 0;
+
       this.cdr.detectChanges();
     } catch {
       this.pendingQueueCount = 0;
@@ -275,10 +355,13 @@ export class FieldApp implements OnInit, OnDestroy {
 
   async syncOfflineQueue(): Promise<void> {
     if (this.isSyncingQueue) return;
+
     this.isSyncingQueue = true;
+
     try {
       await this.offlineSync.syncPendingReports();
       await this.refreshQueueCount();
+
       this.showSuccess('Offline queue sync completed.');
     } finally {
       this.isSyncingQueue = false;
@@ -289,6 +372,7 @@ export class FieldApp implements OnInit, OnDestroy {
   private startLocationPing(): void {
     this.stopLocationPing();
     this.recordLocationPing();
+
     this.locationTimer = setInterval(() => {
       if (this.isOnDuty) {
         this.recordLocationPing();
@@ -305,8 +389,11 @@ export class FieldApp implements OnInit, OnDestroy {
 
   private recordLocationPing(): void {
     if (!this.isOnDuty) return;
+
     if (!navigator.geolocation) {
-      this.showError('Geolocation is not supported on this device.');
+      this.showError(
+        'Geolocation is not supported on this device.'
+      );
       return;
     }
 
@@ -321,11 +408,15 @@ export class FieldApp implements OnInit, OnDestroy {
           })
           .subscribe({
             next: () => {
-              this.lastLocationPing = new Date().toLocaleTimeString();
+              this.lastLocationPing =
+                new Date().toLocaleTimeString();
+
               this.cdr.markForCheck();
             },
+
             error: () => this.showError('Location not sent.')
           }),
+
       () => this.showError('Allow location access.')
     );
   }
@@ -337,42 +428,51 @@ export class FieldApp implements OnInit, OnDestroy {
   }
 
   get completedCount(): number {
-    return this.jobs.filter(job => job.status === 'Completed').length;
+    return this.jobs.filter(
+      job => job.status === 'Completed'
+    ).length;
   }
 
   get remainingCount(): number {
     return this.jobs.filter(
-      job => job.status === 'Assigned' || job.status === 'Started'
+      job =>
+        job.status === 'Assigned' ||
+        job.status === 'Started'
     ).length;
   }
 
   get currentJob(): FieldJob | null {
-    return this.jobs.find(job => job.status === 'Started') || null;
+    return this.jobs.find(
+      job => job.status === 'Started'
+    ) || null;
+  }
+
+  get currentJobs(): FieldJob[] {
+    return this.jobs.filter(
+      job => job.status === 'Started'
+    );
   }
 
   getStatusClass(status: string): string {
     return status.toLowerCase().replace(/\s+/g, '-');
   }
 
-  openJobDetails(job: FieldJob) {
+  openJobDetails(job: FieldJob): void {
     this.selectedJob = job;
     this.showJobDetails = true;
     this.clearMessages();
   }
 
-  closeJobDetails() {
+  closeJobDetails(): void {
     this.showJobDetails = false;
     this.selectedJob = null;
   }
 
-  async startJob(job: FieldJob) {
+  async startJob(job: FieldJob): Promise<void> {
     if (!this.isOnDuty) {
-      this.showError('Please go on duty before starting a job.');
-      return;
-    }
-
-    if (this.currentJob) {
-      this.showError('Complete your current job before starting another.');
+      this.showError(
+        'Please go on duty before starting a job.'
+      );
       return;
     }
 
@@ -381,23 +481,30 @@ export class FieldApp implements OnInit, OnDestroy {
       return;
     }
 
-    if (!(await this.saveStatus(job, 'Started'))) return;
+    if (!(await this.saveStatus(job, 'Started'))) {
+      return;
+    }
+
     this.showSuccess('Job started successfully.');
     this.closeJobDetails();
   }
 
-  completeJob(job: FieldJob) {
+  completeJob(job: FieldJob): void {
     if (job.status !== 'Started') {
-      this.showError('Only a started job can be completed.');
+      this.showError(
+        'Only a started job can be completed.'
+      );
       return;
     }
 
     this.openReport(job);
   }
 
-  openFailureModal(job: FieldJob) {
+  openFailureModal(job: FieldJob): void {
     if (job.status !== 'Started') {
-      this.showError('Only a started job can be marked as failed.');
+      this.showError(
+        'Only a started job can be marked as failed.'
+      );
       return;
     }
 
@@ -407,31 +514,46 @@ export class FieldApp implements OnInit, OnDestroy {
     this.clearMessages();
   }
 
-  closeFailureModal() {
+  closeFailureModal(): void {
     this.showFailureModal = false;
     this.failureReason = '';
     this.selectedJob = null;
   }
 
-  async submitFailure() {
-    if (!this.selectedJob || this.selectedJob.status !== 'Started') {
+  async submitFailure(): Promise<void> {
+    if (
+      !this.selectedJob ||
+      this.selectedJob.status !== 'Started'
+    ) {
       return;
     }
 
     const reason = this.failureReason.trim();
+
     if (!reason) {
-      this.showError('Please provide a reason for failure.');
+      this.showError(
+        'Please provide a reason for failure.'
+      );
       return;
     }
 
-    if (!(await this.saveStatus(this.selectedJob, 'Failed', reason))) return;
+    if (
+      !(await this.saveStatus(
+        this.selectedJob,
+        'Failed',
+        reason
+      ))
+    ) {
+      return;
+    }
+
     this.selectedJob.failureReason = reason;
 
     this.closeFailureModal();
     this.showSuccess('Job marked as failed.');
   }
 
-  openReport(job: FieldJob) {
+  openReport(job: FieldJob): void {
     this.selectedJob = job;
     this.reportNotes = '';
     this.selectedPhotos = [];
@@ -449,7 +571,7 @@ export class FieldApp implements OnInit, OnDestroy {
     setTimeout(() => this.prepareSignatureCanvas(), 100);
   }
 
-  closeReportModal() {
+  closeReportModal(): void {
     this.showReportModal = false;
     this.selectedJob = null;
     this.reportNotes = '';
@@ -464,14 +586,18 @@ export class FieldApp implements OnInit, OnDestroy {
     };
   }
 
-  onPhotosSelected(event: Event) {
+  onPhotosSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
+
     if (!input.files) return;
 
     const files = Array.from(input.files);
+
     this.selectedPhotos = [
       ...this.selectedPhotos,
-      ...files.filter(file => file.type.startsWith('image/'))
+      ...files.filter(file =>
+        file.type.startsWith('image/')
+      )
     ];
 
     if (this.selectedPhotos.length > 0) {
@@ -481,15 +607,16 @@ export class FieldApp implements OnInit, OnDestroy {
     input.value = '';
   }
 
-  removePhoto(index: number) {
+  removePhoto(index: number): void {
     this.selectedPhotos.splice(index, 1);
   }
 
-  prepareSignatureCanvas() {
+  prepareSignatureCanvas(): void {
     if (!this.signatureCanvas) return;
 
     const canvas = this.signatureCanvas.nativeElement;
     const context = canvas.getContext('2d');
+
     if (!context) return;
 
     const rect = canvas.getBoundingClientRect();
@@ -505,7 +632,7 @@ export class FieldApp implements OnInit, OnDestroy {
     context.strokeStyle = '#176b5b';
   }
 
-  startDrawing(event: PointerEvent) {
+  startDrawing(event: PointerEvent): void {
     if (!this.signatureCanvas) return;
 
     const canvas = this.signatureCanvas.nativeElement;
@@ -518,11 +645,14 @@ export class FieldApp implements OnInit, OnDestroy {
     canvas.setPointerCapture(event.pointerId);
   }
 
-  drawSignature(event: PointerEvent) {
-    if (!this.isDrawing || !this.signatureCanvas) return;
+  drawSignature(event: PointerEvent): void {
+    if (!this.isDrawing || !this.signatureCanvas) {
+      return;
+    }
 
     const canvas = this.signatureCanvas.nativeElement;
     const context = canvas.getContext('2d');
+
     if (!context) return;
 
     const rect = canvas.getBoundingClientRect();
@@ -541,31 +671,51 @@ export class FieldApp implements OnInit, OnDestroy {
     this.reportErrors.signature = '';
   }
 
-  stopDrawing() {
+  stopDrawing(): void {
     this.isDrawing = false;
   }
 
-  clearSignature() {
+  clearSignature(): void {
     if (!this.signatureCanvas) return;
 
     const canvas = this.signatureCanvas.nativeElement;
     const context = canvas.getContext('2d');
+
     if (!context) return;
 
-    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.clearRect(
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
     this.signatureDrawn = false;
   }
 
   private parseNumericJobId(jobId: string): number {
-    const parsed = Number(jobId.replace(/\D+/g, ''));
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    const parsed = Number(
+      jobId.replace(/\D+/g, '')
+    );
+
+    return Number.isFinite(parsed) && parsed > 0
+      ? parsed
+      : 0;
   }
 
   private resolveSubmittedBy(): number {
     try {
-      const saved = JSON.parse(localStorage.getItem('fieldflow_session') || 'null');
-      const id = Number(saved?.userId ?? saved?.id ?? 1);
-      return Number.isFinite(id) && id > 0 ? id : 1;
+      const saved = JSON.parse(
+        localStorage.getItem('fieldflow_session') || 'null'
+      );
+
+      const id = Number(
+        saved?.userId ?? saved?.id ?? 1
+      );
+
+      return Number.isFinite(id) && id > 0
+        ? id
+        : 1;
     } catch {
       return 1;
     }
@@ -575,26 +725,44 @@ export class FieldApp implements OnInit, OnDestroy {
     if (!this.signatureCanvas || !this.signatureDrawn) {
       return '';
     }
-    return this.signatureCanvas.nativeElement.toDataURL('image/png');
+
+    return this.signatureCanvas.nativeElement.toDataURL(
+      'image/png'
+    );
   }
 
   private toDataUrl(file: File): Promise<string> {
     return new Promise(resolve => {
       const reader = new FileReader();
-      reader.onload = () => resolve((reader.result as string) || '');
+
+      reader.onload = () =>
+        resolve((reader.result as string) || '');
+
       reader.readAsDataURL(file);
     });
   }
 
   async submitReport(): Promise<void> {
-    if (!this.selectedJob || this.selectedJob.status !== 'Started' || this.isSubmittingReport) {
+    if (
+      !this.selectedJob ||
+      this.selectedJob.status !== 'Started' ||
+      this.isSubmittingReport
+    ) {
       return;
     }
 
     this.reportErrors = {
-      notes: this.reportNotes.trim() ? '' : 'Please enter your job report notes.',
-      photos: this.selectedPhotos.length > 0 ? '' : 'Please upload at least one photo.',
-      signature: this.signatureDrawn ? '' : 'Please capture the customer signature.'
+      notes: this.reportNotes.trim()
+        ? ''
+        : 'Please enter your job report notes.',
+
+      photos: this.selectedPhotos.length > 0
+        ? ''
+        : 'Please upload at least one photo.',
+
+      signature: this.signatureDrawn
+        ? ''
+        : 'Please capture the customer signature.'
     };
 
     if (
@@ -606,6 +774,7 @@ export class FieldApp implements OnInit, OnDestroy {
     }
 
     const job = this.selectedJob;
+
     const photoUrl = this.selectedPhotos[0]
       ? await this.toDataUrl(this.selectedPhotos[0])
       : '';
@@ -618,7 +787,9 @@ export class FieldApp implements OnInit, OnDestroy {
       signatureUrl: this.getSignatureDataUrl()
     };
 
-    const requestId = this.requestIdService.generateRequestId();
+    const requestId =
+      this.requestIdService.generateRequestId();
+
     this.isSubmittingReport = true;
 
     try {
@@ -628,57 +799,93 @@ export class FieldApp implements OnInit, OnDestroy {
           payload,
           createdAt: Date.now()
         });
+
         await this.refreshQueueCount();
 
         job.status = 'Completed';
+
         this.closeReportModal();
-        this.showSuccess('Offline: report queued locally and will sync on reconnect.');
+
+        this.showSuccess(
+          'Offline: report queued locally and will sync on reconnect.'
+        );
+
         return;
       }
 
-      await firstValueFrom(this.reportApi.submitReport(payload, requestId));
-      if (!(await this.saveStatus(job, 'Completed'))) return;
+      await firstValueFrom(
+        this.reportApi.submitReport(payload, requestId)
+      );
+
+      if (!(await this.saveStatus(job, 'Completed'))) {
+        return;
+      }
+
       this.closeReportModal();
-      this.showSuccess('Job completed and report submitted successfully.');
+
+      this.showSuccess(
+        'Job completed and report submitted successfully.'
+      );
+
     } catch {
       await this.offlineQueue.saveRequest({
         requestId,
         payload,
         createdAt: Date.now()
       });
+
       await this.refreshQueueCount();
 
       job.status = 'Completed';
+
       this.closeReportModal();
-      this.showSuccess('Server unreachable: report queued in IndexedDB for retry.');
+
+      this.showSuccess(
+        'Server unreachable: report queued in IndexedDB for retry.'
+      );
+
     } finally {
       this.isSubmittingReport = false;
       this.cdr.detectChanges();
     }
   }
 
-  async toggleDuty() {
+  async toggleDuty(): Promise<void> {
     const next = !this.isOnDuty;
+
     try {
-      await firstValueFrom(this.apiService.setDuty(next));
+      await firstValueFrom(
+        this.apiService.setDuty(next)
+      );
     } catch {
-      this.showError('Could not change duty status.');
+      this.showError(
+        'Could not change duty status.'
+      );
+
       this.cdr.markForCheck();
       return;
     }
 
     this.isOnDuty = next;
+
     if (next) {
       this.startLocationPing();
-      this.showSuccess('You are now on duty. Location updates active.');
+
+      this.showSuccess(
+        'You are now on duty. Location updates active.'
+      );
     } else {
       this.stopLocationPing();
-      this.showSuccess('You are now off duty. Location updates stopped.');
+
+      this.showSuccess(
+        'You are now off duty. Location updates stopped.'
+      );
     }
+
     this.cdr.markForCheck();
   }
 
-  showSuccess(message: string) {
+  showSuccess(message: string): void {
     this.successMessage = message;
     this.errorMessage = '';
 
@@ -688,7 +895,7 @@ export class FieldApp implements OnInit, OnDestroy {
     }, 3500);
   }
 
-  showError(message: string) {
+  showError(message: string): void {
     this.errorMessage = message;
     this.successMessage = '';
 
@@ -698,7 +905,7 @@ export class FieldApp implements OnInit, OnDestroy {
     }, 3500);
   }
 
-  clearMessages() {
+  clearMessages(): void {
     this.successMessage = '';
     this.errorMessage = '';
   }

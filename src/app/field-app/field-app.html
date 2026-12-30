@@ -125,30 +125,30 @@
     </section>
 
 
-    <!-- CURRENT JOB -->
-    <section class="current-job-card" *ngIf="currentJob">
+    <!-- CURRENT JOBS -->
+<section class="current-job-card" *ngFor="let job of currentJobs">
 
-      <div class="current-job-heading">
-        <span class="live-indicator"></span>
-        CURRENTLY IN PROGRESS
-      </div>
+  <div class="current-job-heading">
+    <span class="live-indicator"></span>
+    CURRENTLY IN PROGRESS
+  </div>
 
-      <h3>{{ currentJob.title }}</h3>
+  <h3>{{ job.title }}</h3>
 
-      <p>{{ currentJob.customer }}</p>
+  <p>{{ job.customer }}</p>
 
-      <div class="current-job-address">
-        {{ currentJob.address }}
-      </div>
+  <div class="current-job-address">
+    {{ job.address }}
+  </div>
 
-      <button
-        type="button"
-        class="current-job-btn"
-        (click)="openJobDetails(currentJob)">
-        View current job →
-      </button>
+  <button
+    type="button"
+    class="current-job-btn"
+    (click)="openJobDetails(job)">
+    View current job →
+  </button>
 
-    </section>
+</section>
 
 
     <!-- JOBS LIST -->
