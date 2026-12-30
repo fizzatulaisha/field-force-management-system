@@ -88,6 +88,17 @@ export class FieldApp implements OnInit, OnDestroy {
   successMessage = '';
   errorMessage = '';
 
+  private locationTimer: ReturnType<typeof setInterval> | null = null;
+  private jobsRefreshTimer: ReturnType<typeof setInterval> | null = null;
+  private isLoadingJobs = false;
+
+  private readonly onVisibilityOrFocus = () => {
+    if (document.visibilityState === 'visible') {
+      this.loadAssignedJobs(true);
+      void this.refreshQueueCount();
+    }
+  };
+
   private async saveStatus(
     job: FieldJob,
     status: 'Started' | 'Completed' | 'Failed',
@@ -112,8 +123,6 @@ export class FieldApp implements OnInit, OnDestroy {
     }
   }
 
-  private locationTimer: ReturnType<typeof setInterval> | null = null;
-
   constructor(
     private apiService: ApiService,
     private reportApi: ReportApiService,
@@ -125,12 +134,36 @@ export class FieldApp implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadSessionProfile();
-    this.loadAssignedJobs();
+    this.loadAssignedJobs(false);
     void this.refreshQueueCount();
+    this.startJobsAutoRefresh();
   }
 
   ngOnDestroy(): void {
+    this.stopJobsAutoRefresh();
     this.stopLocationPing();
+  }
+
+  private startJobsAutoRefresh(): void {
+    this.stopJobsAutoRefresh();
+
+    this.jobsRefreshTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        this.loadAssignedJobs(true);
+      }
+    }, 20000);
+
+    document.addEventListener('visibilitychange', this.onVisibilityOrFocus);
+    window.addEventListener('focus', this.onVisibilityOrFocus);
+  }
+
+  private stopJobsAutoRefresh(): void {
+    if (this.jobsRefreshTimer) {
+      clearInterval(this.jobsRefreshTimer);
+      this.jobsRefreshTimer = null;
+    }
+    document.removeEventListener('visibilitychange', this.onVisibilityOrFocus);
+    window.removeEventListener('focus', this.onVisibilityOrFocus);
   }
 
   private loadSessionProfile(): void {
@@ -145,9 +178,17 @@ export class FieldApp implements OnInit, OnDestroy {
     }
   }
 
-  loadAssignedJobs(): void {
-    this.state = 'loading';
-    this.loadError = '';
+  loadAssignedJobs(silent = false): void {
+    if (this.isLoadingJobs) return;
+    this.isLoadingJobs = true;
+
+    const hasModalOpen = this.showJobDetails || this.showFailureModal || this.showReportModal;
+    const shouldShowLoadingState = !silent && !hasModalOpen;
+
+    if (shouldShowLoadingState) {
+      this.state = 'loading';
+      this.loadError = '';
+    }
 
     let role = '';
     let userId;
@@ -170,15 +211,22 @@ export class FieldApp implements OnInit, OnDestroy {
           ? (res as any).data
           : [];
 
-        this.jobs = list.map((raw: any, idx: number) => {
+        const previousFailureReasons = new Map(
+          this.jobs
+            .filter(j => j.failureReason)
+            .map(j => [j.id, j.failureReason as string])
+        );
+
+        const mappedJobs: FieldJob[] = list.map((raw: any, idx: number) => {
           const statusVal = String(raw?.status || 'Assigned');
           const normalizedStatus: FieldJob['status'] =
             statusVal === 'Started' || statusVal === 'Completed' || statusVal === 'Failed'
               ? statusVal
               : 'Assigned';
 
+          const id = `J-${raw?.id ?? raw?.jobId ?? idx + 1}`;
           return {
-            id: `J-${raw?.id ?? raw?.jobId ?? idx + 1}`,
+            id,
             title: String(raw?.title || 'Untitled job'),
             customer: String(raw?.customerName ?? raw?.customer?.name ?? raw?.customer ?? '—'),
             address: String(raw?.siteAddress ?? raw?.site?.address ?? raw?.address ?? '—'),
@@ -188,17 +236,28 @@ export class FieldApp implements OnInit, OnDestroy {
             date: String(raw?.date ?? 'Today'),
             time: String(raw?.timeSlot ?? raw?.time ?? '—'),
             priority: String(raw?.priority ?? 'Normal'),
-            status: normalizedStatus
+            status: normalizedStatus,
+            failureReason: raw?.failureReason ?? previousFailureReasons.get(id)
           };
         });
 
+        this.jobs = mappedJobs;
+        if (this.selectedJob) {
+          this.selectedJob = this.jobs.find(j => j.id === this.selectedJob?.id) ?? this.selectedJob;
+        }
+
         this.state = this.jobs.length > 0 ? 'ready' : 'empty';
+        this.loadError = '';
+        this.isLoadingJobs = false;
         this.cdr.detectChanges();
       },
       error: () => {
-        this.jobs = [];
-        this.state = 'error';
-        this.loadError = 'Unable to load assigned jobs from backend.';
+        this.isLoadingJobs = false;
+        if (!silent && this.jobs.length === 0) {
+          this.jobs = [];
+          this.state = 'error';
+          this.loadError = 'Unable to load assigned jobs from backend.';
+        }
         this.cdr.detectChanges();
       }
     });
@@ -272,6 +331,7 @@ export class FieldApp implements OnInit, OnDestroy {
   }
 
   logoutUser(): void {
+    this.stopJobsAutoRefresh();
     this.stopLocationPing();
     this.logout.emit();
   }

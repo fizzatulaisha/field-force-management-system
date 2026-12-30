@@ -1,4 +1,11 @@
-import { Component, EventEmitter, OnInit, Output, ChangeDetectorRef } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  OnInit,
+  OnDestroy,
+  Output,
+  ChangeDetectorRef
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -33,7 +40,7 @@ interface Activity {
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css'
 })
-export class Dashboard implements OnInit {
+export class Dashboard implements OnInit, OnDestroy {
   @Output('logout') logoutEmitter = new EventEmitter<void>();
 
   userName = 'User';
@@ -62,6 +69,15 @@ export class Dashboard implements OnInit {
   activities: Activity[] = [];
 
   statusOrder = ['Created', 'Assigned', 'Started', 'Completed'];
+
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
+  private isLoadingJobs = false;
+
+  private readonly onVisibilityOrFocus = () => {
+    if (document.visibilityState === 'visible') {
+      this.loadDashboardJobs(true);
+    }
+  };
 
   constructor(
     private apiService: ApiService,
@@ -99,7 +115,34 @@ export class Dashboard implements OnInit {
 
   ngOnInit(): void {
     this.loadSessionProfile();
-    this.loadDashboardJobs();
+    this.loadDashboardJobs(false);
+    this.startAutoRefresh();
+  }
+
+  ngOnDestroy(): void {
+    this.stopAutoRefresh();
+  }
+
+  private startAutoRefresh(): void {
+    this.stopAutoRefresh();
+
+    this.refreshTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        this.loadDashboardJobs(true);
+      }
+    }, 20000);
+
+    document.addEventListener('visibilitychange', this.onVisibilityOrFocus);
+    window.addEventListener('focus', this.onVisibilityOrFocus);
+  }
+
+  private stopAutoRefresh(): void {
+    if (this.refreshTimer) {
+      clearInterval(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+    document.removeEventListener('visibilitychange', this.onVisibilityOrFocus);
+    window.removeEventListener('focus', this.onVisibilityOrFocus);
   }
 
   private readSession(): { role: string; userId: string } {
@@ -160,14 +203,21 @@ export class Dashboard implements OnInit {
     return String(fallback ?? '—');
   }
 
-  loadDashboardJobs(): void {
-    this.state = 'loading';
-    this.errorMessage = '';
+  loadDashboardJobs(silent = false): void {
+    if (this.isLoadingJobs) return;
+    this.isLoadingJobs = true;
+
+    const shouldShowLoadingState = !silent && !this.showCreateModal;
+    if (shouldShowLoadingState) {
+      this.state = 'loading';
+      this.errorMessage = '';
+    }
 
     const { role, userId } = this.readSession();
     const normalizedRole = role.toUpperCase();
 
     if ((normalizedRole === 'FIELD_STAFF' || normalizedRole === 'STAFF' || normalizedRole === 'FIELD STAFF') && !userId) {
+      this.isLoadingJobs = false;
       this.jobs = [];
       this.activities = [];
       this.state = 'error';
@@ -229,16 +279,21 @@ export class Dashboard implements OnInit {
         }));
 
         this.state = this.jobs.length > 0 ? 'ready' : 'empty';
+        this.errorMessage = '';
+        this.isLoadingJobs = false;
         this.cdr.detectChanges();
       },
       error: (err: HttpErrorResponse) => {
-        this.jobs = [];
-        this.activities = [];
-        this.state = 'error';
-        this.errorMessage =
-          err.status === 0
-            ? 'Cannot reach backend API (http://localhost:5052).'
-            : 'Unable to load dashboard jobs.';
+        this.isLoadingJobs = false;
+        if (!silent && this.jobs.length === 0) {
+          this.jobs = [];
+          this.activities = [];
+          this.state = 'error';
+          this.errorMessage =
+            err.status === 0
+              ? 'Cannot reach backend API (http://localhost:5052).'
+              : 'Unable to load dashboard jobs.';
+        }
         this.cdr.detectChanges();
       }
     });
@@ -246,7 +301,7 @@ export class Dashboard implements OnInit {
 
   resetData(): void {
     this.activeFilter = null;
-    this.loadDashboardJobs();
+    this.loadDashboardJobs(false);
   }
 
   changeDemoRole(roleKey: string): void {
@@ -271,7 +326,7 @@ export class Dashboard implements OnInit {
     this.selectedDemoRole = key === 'planner' || key === 'staff' ? key : 'admin';
     this.showDemoPopover = false;
     this.loadSessionProfile();
-    this.loadDashboardJobs();
+    this.loadDashboardJobs(false);
   }
 
   toggleDemoPopover(): void {
@@ -343,7 +398,7 @@ export class Dashboard implements OnInit {
       next: () => {
         this.statusNotice = `Created job ${title}.`;
         this.closeCreateModal();
-        this.loadDashboardJobs();
+        this.loadDashboardJobs(true);
       },
       error: () => {
         this.statusNotice = 'Failed to create job. Please try again.';
@@ -357,6 +412,7 @@ export class Dashboard implements OnInit {
   }
 
   logout(): void {
+    this.stopAutoRefresh();
     localStorage.removeItem('fieldflow_session');
     localStorage.removeItem('role');
     localStorage.removeItem('userId');
