@@ -100,10 +100,12 @@ export class ApiService {
     staffId: number | string,
     changedBy: number | string
   ): Observable<unknown> {
-    return this.http.put(`${this.baseUrl}/jobs/${jobId}/assign`, {
-      staffId,
-      changedBy
-    });
+   return this.http.put(`${this.baseUrl}/jobs/${jobId}/assign`, {
+  staffId,
+  changedBy
+}, {
+  responseType: 'text'
+});
   }
 
   createJob(payload: Record<string, unknown>): Observable<unknown> {

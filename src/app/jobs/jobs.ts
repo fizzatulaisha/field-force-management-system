@@ -122,7 +122,11 @@ export class Jobs implements OnInit {
       return;
     }
 
-    this.apiService.getJobs(role, userId, { date: new Date().toISOString().slice(0, 10), startDate: new Date().toISOString().slice(0, 10), endDate: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10) }).subscribe({
+    this.apiService.getJobs(role, userId, {
+      date: new Date().toISOString().slice(0, 10),
+      startDate: new Date().toISOString().slice(0, 10),
+      endDate: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10)
+    }).subscribe({
       next: (res) => {
         const list = this.extractArray(res);
         this.jobs = list.map((item, idx) => this.mapJob(item, idx));
@@ -269,7 +273,7 @@ export class Jobs implements OnInit {
   getPriorityDotClass(priority: string): string {
     return {
       Low: 'prio-low',
-      Normal: 'prio-normal',
+      Medium: 'prio-normal',
       High: 'prio-high',
       Urgent: 'prio-urgent'
     }[priority] || 'prio-normal';
@@ -409,36 +413,38 @@ export class Jobs implements OnInit {
     this.isSaving = true;
     this.actionMessage = '';
 
-    this.apiService.assignJob(jobId, matched ? matched.id : '', this.resolveSessionUserId()).subscribe({
+    this.apiService.assignJob(
+      jobId,
+      matched ? matched.id : '',
+      this.resolveSessionUserId()
+    ).subscribe({
       next: () => {
         this.ngZone.run(() => {
-          const nextStaffId: string | number | undefined = matched ? matched.id : undefined;
+          const nextStaffId = matched ? matched.id : undefined;
           const nextStatus = matched ? 'Assigned' : 'Created';
+
           this.jobs = this.jobs.map(item =>
             (item.rawId ?? item.id) === jobId || item.id === targetJob.id
               ? { ...item, staff: newStaff, staffId: nextStaffId, status: nextStatus }
               : item
           );
-          this.isSaving = false;
+
           this.showAssignModal = false;
           this.selectedJob = null;
+          this.isSaving = false;
           this.actionMessage = `Assigned ${targetJob.id} to ${newStaff}.`;
+
           this.cdr.markForCheck();
-          this.cdr.detectChanges();
-          const successBanner = this.actionMessage;
-          this.loadJobs();
-          this.actionMessage = successBanner;
           this.cdr.detectChanges();
         });
       },
       error: (err: HttpErrorResponse) => {
         this.ngZone.run(() => {
           this.isSaving = false;
-          if (err.status === 409) {
-            this.actionMessage = 'Conflict (409): job state or assignment conflicts on the server.';
-          } else {
-            this.actionMessage = 'Failed to assign job. Please try again.';
-          }
+          this.actionMessage = err.status === 409
+            ? 'Conflict (409): job state or assignment conflicts on the server.'
+            : 'Failed to assign job. Please try again.';
+
           this.cdr.markForCheck();
           this.cdr.detectChanges();
         });
@@ -460,6 +466,7 @@ export class Jobs implements OnInit {
     this.staffFilter = 'all';
     this.dateFilter = '';
   }
+
   private resolveSessionUserId(): number {
     try {
       const raw = localStorage.getItem('fieldflow_session');
