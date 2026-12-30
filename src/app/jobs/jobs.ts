@@ -10,6 +10,7 @@ interface Job {
   title: string;
   customer: string;
   site: string;
+  siteId?: number;
   staff: string;
   staffId?: number | string;
   isoDate: string;
@@ -58,6 +59,7 @@ export class Jobs implements OnInit {
 
   staffMembers: string[] = ['Unassigned'];
   staffOptions: StaffOption[] = [];
+  sites: any[] = [];
 
   constructor(
     private apiService: ApiService,
@@ -69,6 +71,16 @@ export class Jobs implements OnInit {
   ngOnInit(): void {
     this.loadJobs();
     this.loadUsers();
+    this.apiService.getSites().subscribe({
+      next: (res: any) => {
+        this.sites = this.extractArray(res);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.sites = [];
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   emptyJob(): Job {
@@ -78,7 +90,7 @@ export class Jobs implements OnInit {
       customer: '',
       site: '',
       staff: 'Unassigned',
-      isoDate: '2026-12-09',
+      isoDate: new Date().toLocaleDateString('en-CA'),
       time: '09:00–11:00',
       priority: 'Medium',
       status: 'Created'
@@ -122,7 +134,11 @@ export class Jobs implements OnInit {
       return;
     }
 
-    this.apiService.getJobs(role, userId, { date: new Date().toISOString().slice(0, 10), startDate: new Date().toISOString().slice(0, 10), endDate: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10) }).subscribe({
+    this.apiService.getJobs(role, userId, {
+      date: new Date().toISOString().slice(0, 10),
+      startDate: new Date().toISOString().slice(0, 10),
+      endDate: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10)
+    }).subscribe({
       next: (res) => {
         const list = this.extractArray(res);
         this.jobs = list.map((item, idx) => this.mapJob(item, idx));
@@ -143,7 +159,7 @@ export class Jobs implements OnInit {
   loadUsers(): void {
     this.apiService.getUsers().subscribe({
       next: (res) => {
-        const list = this.extractArray(res);
+        const list = this.extractArray(res).filter((u: any) => u?.role === 'FIELD_STAFF');
         const mapped: StaffOption[] = list
           .map((u: any) => ({
             id: String(u?.id ?? u?.userId ?? ''),
@@ -166,7 +182,7 @@ export class Jobs implements OnInit {
     if (Array.isArray(res)) return res;
     if (res && typeof res === 'object') {
       const obj = res as Record<string, unknown>;
-      for (const key of ['items', 'data', 'jobs', 'users', 'results']) {
+      for (const key of ['items', 'data', 'jobs', 'sites', 'users', 'results']) {
         if (Array.isArray(obj[key])) return obj[key] as any[];
       }
     }
@@ -224,6 +240,7 @@ export class Jobs implements OnInit {
       title: String(raw?.title ?? 'Untitled job'),
       customer: String(raw?.customerName ?? raw?.customer?.name ?? raw?.customer ?? '—'),
       site: String(raw?.siteName ?? raw?.site?.name ?? raw?.site ?? '—'),
+      siteId: raw?.siteId != null ? Number(raw.siteId) : undefined,
       staff: String(staffName || 'Unassigned'),
       staffId,
       isoDate,
@@ -235,6 +252,7 @@ export class Jobs implements OnInit {
 
   get filteredJobs(): Job[] {
     const q = this.searchText.trim().toLowerCase();
+    const todayIso = new Date().toLocaleDateString('en-CA');
 
     return this.jobs.filter(job => {
       const haystack =
@@ -243,7 +261,7 @@ export class Jobs implements OnInit {
       if (q && !haystack.includes(q)) return false;
       if (this.scopeFilter === 'unassigned' && job.staff !== 'Unassigned') return false;
       if (this.scopeFilter === 'assigned' && job.staff === 'Unassigned') return false;
-      if (this.scopeFilter === 'today' && job.isoDate !== '2026-12-06') return false;
+      if (this.scopeFilter === 'today' && job.isoDate !== todayIso) return false;
       if (this.statusFilter !== 'all' && job.status !== this.statusFilter) return false;
       if (this.priorityFilter !== 'all' && job.priority !== this.priorityFilter) return false;
       if (this.staffFilter !== 'all' && job.staff !== this.staffFilter) return false;
@@ -349,14 +367,14 @@ export class Jobs implements OnInit {
       title,
       customerName: this.newJob.customer || '',
       siteName: this.newJob.site || '',
-      siteId: 1,
+      siteId: Number(this.newJob.siteId),
       scheduledDate,
       timeWindow,
       scheduledStart: toIso(startDt),
       scheduledEnd: toIso(endDt),
       priority: ({ LOW: 'LOW', NORMAL: 'MEDIUM', MEDIUM: 'MEDIUM', HIGH: 'HIGH', URGENT: 'URGENT' }[String(this.newJob.priority || 'MEDIUM').trim().toUpperCase()] ?? 'MEDIUM'),
       status: this.newJob.status || 'Created',
-      staffId: matchedStaff ? matchedStaff.id : null,
+      assignedTo: matchedStaff ? Number(matchedStaff.id) : null,
       createdBy: this.resolveSessionUserId()
     };
     this.isSaving = true;
@@ -460,6 +478,7 @@ export class Jobs implements OnInit {
     this.staffFilter = 'all';
     this.dateFilter = '';
   }
+
   private resolveSessionUserId(): number {
     try {
       const raw = localStorage.getItem('fieldflow_session');

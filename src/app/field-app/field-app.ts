@@ -88,6 +88,30 @@ export class FieldApp implements OnInit, OnDestroy {
   successMessage = '';
   errorMessage = '';
 
+  private async saveStatus(
+    job: FieldJob,
+    status: 'Started' | 'Completed' | 'Failed',
+    reason?: string
+  ): Promise<boolean> {
+    try {
+      await firstValueFrom(
+        this.apiService.changeStatus(
+          this.parseNumericJobId(job.id),
+          status.toUpperCase(),
+          this.resolveSubmittedBy(),
+          reason
+        )
+      );
+      job.status = status;
+      this.cdr.markForCheck();
+      return true;
+    } catch {
+      this.showError('Could not update the job on the server.');
+      this.cdr.markForCheck();
+      return false;
+    }
+  }
+
   private locationTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -136,7 +160,7 @@ export class FieldApp implements OnInit, OnDestroy {
       userId = localStorage.getItem('userId') ?? undefined;
     }
 
-    this.apiService.getJobs(role, userId, { date: new Date().toISOString().slice(0, 10) }).subscribe({
+    this.apiService.getJobs(role, userId, { date: new Date().toLocaleDateString('en-CA') }).subscribe({
       next: (res) => {
         const list = Array.isArray(res)
           ? res
@@ -222,8 +246,29 @@ export class FieldApp implements OnInit, OnDestroy {
 
   private recordLocationPing(): void {
     if (!this.isOnDuty) return;
-    this.lastLocationPing = new Date().toLocaleTimeString();
-    this.cdr.detectChanges();
+    if (!navigator.geolocation) {
+      this.showError('Geolocation is not supported on this device.');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      pos =>
+        this.apiService
+          .submitLocation({
+            userId: this.resolveSubmittedBy(),
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            recordedAt: new Date().toISOString()
+          })
+          .subscribe({
+            next: () => {
+              this.lastLocationPing = new Date().toLocaleTimeString();
+              this.cdr.markForCheck();
+            },
+            error: () => this.showError('Location not sent.')
+          }),
+      () => this.showError('Allow location access.')
+    );
   }
 
   logoutUser(): void {
@@ -260,7 +305,7 @@ export class FieldApp implements OnInit, OnDestroy {
     this.selectedJob = null;
   }
 
-  startJob(job: FieldJob) {
+  async startJob(job: FieldJob) {
     if (!this.isOnDuty) {
       this.showError('Please go on duty before starting a job.');
       return;
@@ -276,7 +321,7 @@ export class FieldApp implements OnInit, OnDestroy {
       return;
     }
 
-    job.status = 'Started';
+    if (!(await this.saveStatus(job, 'Started'))) return;
     this.showSuccess('Job started successfully.');
     this.closeJobDetails();
   }
@@ -308,18 +353,19 @@ export class FieldApp implements OnInit, OnDestroy {
     this.selectedJob = null;
   }
 
-  submitFailure() {
+  async submitFailure() {
     if (!this.selectedJob || this.selectedJob.status !== 'Started') {
       return;
     }
 
-    if (!this.failureReason.trim()) {
+    const reason = this.failureReason.trim();
+    if (!reason) {
       this.showError('Please provide a reason for failure.');
       return;
     }
 
-    this.selectedJob.status = 'Failed';
-    this.selectedJob.failureReason = this.failureReason.trim();
+    if (!(await this.saveStatus(this.selectedJob, 'Failed', reason))) return;
+    this.selectedJob.failureReason = reason;
 
     this.closeFailureModal();
     this.showSuccess('Job marked as failed.');
@@ -472,6 +518,14 @@ export class FieldApp implements OnInit, OnDestroy {
     return this.signatureCanvas.nativeElement.toDataURL('image/png');
   }
 
+  private toDataUrl(file: File): Promise<string> {
+    return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve((reader.result as string) || '');
+      reader.readAsDataURL(file);
+    });
+  }
+
   async submitReport(): Promise<void> {
     if (!this.selectedJob || this.selectedJob.status !== 'Started' || this.isSubmittingReport) {
       return;
@@ -492,11 +546,15 @@ export class FieldApp implements OnInit, OnDestroy {
     }
 
     const job = this.selectedJob;
+    const photoUrl = this.selectedPhotos[0]
+      ? await this.toDataUrl(this.selectedPhotos[0])
+      : '';
+
     const payload: ReportPayload = {
       jobId: this.parseNumericJobId(job.id),
       submittedBy: this.resolveSubmittedBy(),
       notes: this.reportNotes.trim(),
-      photoUrl: this.selectedPhotos[0]?.name || '',
+      photoUrl,
       signatureUrl: this.getSignatureDataUrl()
     };
 
@@ -519,7 +577,7 @@ export class FieldApp implements OnInit, OnDestroy {
       }
 
       await firstValueFrom(this.reportApi.submitReport(payload, requestId));
-      job.status = 'Completed';
+      if (!(await this.saveStatus(job, 'Completed'))) return;
       this.closeReportModal();
       this.showSuccess('Job completed and report submitted successfully.');
     } catch {
@@ -539,16 +597,25 @@ export class FieldApp implements OnInit, OnDestroy {
     }
   }
 
-  toggleDuty() {
-    this.isOnDuty = !this.isOnDuty;
+  async toggleDuty() {
+    const next = !this.isOnDuty;
+    try {
+      await firstValueFrom(this.apiService.setDuty(next));
+    } catch {
+      this.showError('Could not change duty status.');
+      this.cdr.markForCheck();
+      return;
+    }
 
-    if (this.isOnDuty) {
+    this.isOnDuty = next;
+    if (next) {
       this.startLocationPing();
       this.showSuccess('You are now on duty. Location updates active.');
     } else {
       this.stopLocationPing();
       this.showSuccess('You are now off duty. Location updates stopped.');
     }
+    this.cdr.markForCheck();
   }
 
   showSuccess(message: string) {

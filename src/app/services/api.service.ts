@@ -45,6 +45,33 @@ export class ApiService {
     return this.http.post<LoginResponse>(`${this.baseUrl}/auth/login`, payload);
   }
 
+  save(path: string, body: object, id?: string | null): Observable<unknown> {
+    return id
+      ? this.http.put(`${this.baseUrl}/${path}/${id}`, body)
+      : this.http.post(`${this.baseUrl}/${path}`, body);
+  }
+
+  deactivate(path: string, id: string): Observable<unknown> {
+    return this.http.patch(`${this.baseUrl}/${path}/${id}/deactivate`, {});
+  }
+
+  changeStatus(
+    jobId: number,
+    newStatus: string,
+    changedBy: number,
+    reason?: string
+  ): Observable<unknown> {
+    return this.http.put(`${this.baseUrl}/jobs/${jobId}/status`, {
+      newStatus,
+      changedBy,
+      reason
+    });
+  }
+
+  setDuty(onDuty: boolean): Observable<unknown> {
+    return this.http.put(`${this.baseUrl}/location/duty`, { onDuty });
+  }
+
   getJobs(
     role?: string,
     userId?: number | string,

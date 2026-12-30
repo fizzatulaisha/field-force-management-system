@@ -12,6 +12,7 @@ interface StaffMember {
   status: 'Active' | 'Inactive';
   role: string;
   assignedJobs: number;
+  password?: string;
 }
 
 @Component({
@@ -52,14 +53,14 @@ export class Staff implements OnInit {
 
     this.apiService.getUsers().subscribe({
       next: (res) => {
-        const list = this.extractArray(res);
+        const list = this.extractArray(res).filter((u: any) => u.role === 'FIELD_STAFF');
         this.staffMembers = list.map((raw: any, idx: number) => ({
           id: String(raw?.id ?? raw?.userId ?? `S-${String(idx + 1).padStart(2, '0')}`),
           name: String(raw?.fullName ?? raw?.name ?? raw?.email ?? 'Unnamed user'),
           email: String(raw?.email ?? '—'),
           phone: String(raw?.phone ?? '—'),
           status: raw?.isActive === false || raw?.status === 'Inactive' ? 'Inactive' : 'Active',
-          role: String(raw?.role ?? 'Field Technician'),
+          role: String(raw?.role ?? 'FIELD_STAFF'),
           assignedJobs: Number(raw?.assignedJobs ?? 0)
         }));
         this.nextStaffNum = this.staffMembers.length + 1;
@@ -96,8 +97,9 @@ export class Staff implements OnInit {
       email: '',
       phone: '',
       status: 'Active',
-      role: 'Field Technician',
-      assignedJobs: 0
+      role: 'FIELD_STAFF',
+      assignedJobs: 0,
+      password: ''
     };
   }
 
@@ -131,38 +133,33 @@ export class Staff implements OnInit {
   }
 
   saveStaff(): void {
-    const name = this.newStaff.name.trim();
+    const fullName = this.newStaff.name.trim();
     const email = this.newStaff.email.trim();
     const phone = this.newStaff.phone.trim();
 
-    if (!name || !email || !phone) {
+    if (!fullName || !email || !phone) {
       return;
     }
 
-    if (this.editingStaffId) {
-      const member = this.staffMembers.find(staff => staff.id === this.editingStaffId);
-      if (member) {
-        member.name = name;
-        member.email = email;
-        member.phone = phone;
-        member.status = this.newStaff.status;
-      }
-    } else {
-      const newMember: StaffMember = {
-        ...this.newStaff,
-        id: `S-${String(this.nextStaffNum).padStart(2, '0')}`,
-        name,
-        email,
-        phone,
-        role: 'Field Technician',
-        assignedJobs: 0
-      };
-      this.staffMembers.push(newMember);
-      this.nextStaffNum++;
-      this.state = 'ready';
-    }
+    const id = this.editingStaffId;
+    const body = id
+      ? { fullName, phone }
+      : {
+          fullName,
+          email,
+          phone,
+          role: 'FIELD_STAFF',
+          password: this.newStaff.password?.trim() || 'Demo@1234'
+        };
 
-    this.closeStaffFormModal();
+    this.apiService.save('users', body, id).subscribe({
+      next: () => {
+        this.closeStaffFormModal();
+        this.loadUsers();
+      },
+      error: (e: HttpErrorResponse) =>
+        alert(e.error?.message ?? 'Could not save staff.')
+    });
   }
 
   openViewStaffModal(member: StaffMember): void {
@@ -176,7 +173,14 @@ export class Staff implements OnInit {
   }
 
   toggleStaffStatus(member: StaffMember): void {
-    member.status = member.status === 'Active' ? 'Inactive' : 'Active';
+    if (member.status !== 'Active' || !confirm(`Deactivate ${member.name}?`)) {
+      return;
+    }
+
+    this.apiService.deactivate('users', member.id).subscribe({
+      next: () => this.loadUsers(),
+      error: () => alert('Could not deactivate staff.')
+    });
   }
 
   closeOnOverlay(event: MouseEvent, modal: string): void {

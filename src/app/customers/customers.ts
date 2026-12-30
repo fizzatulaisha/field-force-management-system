@@ -56,7 +56,7 @@ export class Customers implements OnInit {
       next: (res) => {
         const list = this.extractArray(res);
         this.customers = list.map((raw: any, idx: number) => ({
-          id: String(raw?.id ?? `C-${String(idx + 1).padStart(2, '0')}`),
+          id: String(raw?.customerId ?? raw?.id ?? `C-${String(idx + 1).padStart(2, '0')}`),
           name: String(raw?.name ?? raw?.companyName ?? 'Unnamed customer'),
           contact: String(raw?.contactName ?? raw?.contact ?? '—'),
           phone: String(raw?.phone ?? '—'),
@@ -157,28 +157,20 @@ export class Customers implements OnInit {
 
   saveCustomer() {
     const name = this.newCustomer.name.trim();
-    const contact = this.newCustomer.contact.trim();
     const phone = this.newCustomer.phone.trim();
     const email = this.newCustomer.email.trim();
-    const sites = Math.max(0, Number(this.newCustomer.sites) || 0);
 
     this.fieldErrors = {};
 
-    if (!name) {
+    if (name.length < 2) {
       this.fieldErrors['name'] = 'Customer name is required.';
-    }
-
-    if (!contact) {
-      this.fieldErrors['contact'] = 'Contact person is required.';
     }
 
     if (!phone) {
       this.fieldErrors['phone'] = 'Phone number is required.';
     }
 
-    if (!email) {
-      this.fieldErrors['email'] = 'Email address is required.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       this.fieldErrors['email'] = 'Please enter a valid email address.';
     }
 
@@ -186,30 +178,16 @@ export class Customers implements OnInit {
       return;
     }
 
-    if (this.editingCustomerId) {
-      const customer = this.customers.find(c => c.id === this.editingCustomerId);
-      if (customer) {
-        customer.name = name;
-        customer.contact = contact;
-        customer.phone = phone;
-        customer.email = email;
-        customer.sites = sites;
-      }
-    } else {
-      const newId = `C-${String(this.nextCustomerNum++).padStart(2, '0')}`;
-      this.customers.push({
-        id: newId,
-        name,
-        contact,
-        phone,
-        email,
-        sites,
-        siteList: sites > 0 ? [`Primary site — ${name}`] : []
+    this.apiService
+      .save('customers', { name, phone, email }, this.editingCustomerId)
+      .subscribe({
+        next: () => {
+          this.closeCustomerFormModal();
+          this.loadCustomers();
+        },
+        error: (e: HttpErrorResponse) =>
+          alert(e.error?.title ?? 'Could not save customer.')
       });
-      this.state = 'ready';
-    }
-
-    this.closeCustomerFormModal();
   }
 
   openViewCustomerModal(customer: Customer) {
