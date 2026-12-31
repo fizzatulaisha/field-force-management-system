@@ -45,6 +45,9 @@ interface FieldJob {
   styleUrl: './field-app.css'
 })
 export class FieldApp implements OnInit, OnDestroy {
+
+  completedTodayCount = 0;
+
   @Output() logout = new EventEmitter<void>();
 
   @ViewChild('signatureCanvas')
@@ -60,7 +63,6 @@ export class FieldApp implements OnInit, OnDestroy {
   lastLocationPing: string | null = null;
 
   jobs: FieldJob[] = [];
-
   selectedJob: FieldJob | null = null;
 
   showJobDetails = false;
@@ -96,9 +98,32 @@ export class FieldApp implements OnInit, OnDestroy {
   private readonly onVisibilityOrFocus = () => {
     if (document.visibilityState === 'visible') {
       this.loadAssignedJobs(true);
+      this.loadCompletedTodayCount();
       void this.refreshQueueCount();
     }
   };
+
+  constructor(
+    private apiService: ApiService,
+    private reportApi: ReportApiService,
+    private offlineQueue: OfflineQueueService,
+    private offlineSync: OfflineSyncService,
+    private requestIdService: RequestIdService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.loadSessionProfile();
+    this.loadAssignedJobs(false);
+    this.loadCompletedTodayCount();
+    void this.refreshQueueCount();
+    this.startJobsAutoRefresh();
+  }
+
+  ngOnDestroy(): void {
+    this.stopJobsAutoRefresh();
+    this.stopLocationPing();
+  }
 
   private async saveStatus(
     job: FieldJob,
@@ -116,7 +141,25 @@ export class FieldApp implements OnInit, OnDestroy {
       );
 
       job.status = status;
-      this.cdr.markForCheck();
+
+      const currentJob = this.jobs.find(
+        item => item.id === job.id
+      );
+
+      if (currentJob) {
+        currentJob.status = status;
+      }
+
+      if (this.selectedJob?.id === job.id) {
+        this.selectedJob.status = status;
+      }
+
+      if (status === 'Completed') {
+        this.loadCompletedTodayCount();
+      }
+
+      this.cdr.detectChanges();
+
       return true;
 
     } catch (error: any) {
@@ -126,30 +169,10 @@ export class FieldApp implements OnInit, OnDestroy {
         'Could not update the job on the server.';
 
       this.showError(String(serverMessage));
-      this.cdr.markForCheck();
+      this.cdr.detectChanges();
+
       return false;
     }
-  }
-
-  constructor(
-    private apiService: ApiService,
-    private reportApi: ReportApiService,
-    private offlineQueue: OfflineQueueService,
-    private offlineSync: OfflineSyncService,
-    private requestIdService: RequestIdService,
-    private cdr: ChangeDetectorRef
-  ) {}
-
-  ngOnInit(): void {
-    this.loadSessionProfile();
-    this.loadAssignedJobs(false);
-    void this.refreshQueueCount();
-    this.startJobsAutoRefresh();
-  }
-
-  ngOnDestroy(): void {
-    this.stopJobsAutoRefresh();
-    this.stopLocationPing();
   }
 
   private startJobsAutoRefresh(): void {
@@ -158,11 +181,19 @@ export class FieldApp implements OnInit, OnDestroy {
     this.jobsRefreshTimer = setInterval(() => {
       if (document.visibilityState === 'visible') {
         this.loadAssignedJobs(true);
+        this.loadCompletedTodayCount();
       }
     }, 20000);
 
-    document.addEventListener('visibilitychange', this.onVisibilityOrFocus);
-    window.addEventListener('focus', this.onVisibilityOrFocus);
+    document.addEventListener(
+      'visibilitychange',
+      this.onVisibilityOrFocus
+    );
+
+    window.addEventListener(
+      'focus',
+      this.onVisibilityOrFocus
+    );
   }
 
   private stopJobsAutoRefresh(): void {
@@ -171,8 +202,15 @@ export class FieldApp implements OnInit, OnDestroy {
       this.jobsRefreshTimer = null;
     }
 
-    document.removeEventListener('visibilitychange', this.onVisibilityOrFocus);
-    window.removeEventListener('focus', this.onVisibilityOrFocus);
+    document.removeEventListener(
+      'visibilitychange',
+      this.onVisibilityOrFocus
+    );
+
+    window.removeEventListener(
+      'focus',
+      this.onVisibilityOrFocus
+    );
   }
 
   private loadSessionProfile(): void {
@@ -191,11 +229,26 @@ export class FieldApp implements OnInit, OnDestroy {
         );
       }
     } catch {
-      // Ignore malformed session
+      // Ignore malformed session.
     }
   }
 
+  private loadCompletedTodayCount(): void {
+    const staffId = this.resolveSubmittedBy();
+
+    this.apiService.getCompletedTodayCount(staffId).subscribe({
+      next: (res: any) => {
+        this.completedTodayCount = Number(res?.count ?? 0);
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Completed Today count error:', err);
+      }
+    });
+  }
+
   loadAssignedJobs(silent = false): void {
+    console.log('loadAssignedJobs called');
     if (this.isLoadingJobs) return;
 
     this.isLoadingJobs = true;
@@ -205,7 +258,8 @@ export class FieldApp implements OnInit, OnDestroy {
       this.showFailureModal ||
       this.showReportModal;
 
-    const shouldShowLoadingState = !silent && !hasModalOpen;
+    const shouldShowLoadingState =
+      !silent && !hasModalOpen;
 
     if (shouldShowLoadingState) {
       this.state = 'loading';
@@ -213,7 +267,7 @@ export class FieldApp implements OnInit, OnDestroy {
     }
 
     let role = '';
-    let userId;
+    let userId: number | string | undefined;
 
     try {
       const saved = JSON.parse(
@@ -231,8 +285,12 @@ export class FieldApp implements OnInit, OnDestroy {
         undefined;
 
     } catch {
-      role = String(localStorage.getItem('role') ?? '').trim();
-      userId = localStorage.getItem('userId') ?? undefined;
+      role = String(
+        localStorage.getItem('role') ?? ''
+      ).trim();
+
+      userId =
+        localStorage.getItem('userId') ?? undefined;
     }
 
     this.apiService
@@ -254,19 +312,23 @@ export class FieldApp implements OnInit, OnDestroy {
           const previousFailureReasons = new Map(
             this.jobs
               .filter(j => j.failureReason)
-              .map(j => [j.id, j.failureReason as string])
+              .map(j => [
+                j.id,
+                j.failureReason as string
+              ])
           );
 
           const mappedJobs: FieldJob[] = list.map(
             (raw: any, idx: number) => {
 
-              // Normalize backend status.
-              // Backend may return STARTED, ASSIGNED, etc.
               const statusVal = String(
                 raw?.status ?? 'ASSIGNED'
               ).trim().toUpperCase();
 
-              const statusMap: Record<string, FieldJob['status']> = {
+              const statusMap: Record<
+                string,
+                FieldJob['status']
+              > = {
                 CREATED: 'Assigned',
                 ASSIGNED: 'Assigned',
                 STARTED: 'Started',
@@ -274,37 +336,64 @@ export class FieldApp implements OnInit, OnDestroy {
                 FAILED: 'Failed'
               };
 
-              const normalizedStatus: FieldJob['status'] =
+              const normalizedStatus =
                 statusMap[statusVal] ?? 'Assigned';
 
               const id = `J-${raw?.id ?? raw?.jobId ?? idx + 1}`;
 
               return {
                 id,
-                title: String(raw?.title || 'Untitled job'),
+
+                title: String(
+                  raw?.title || 'Untitled job'
+                ),
+
                 customer: String(
                   raw?.customerName ??
                   raw?.customer?.name ??
                   raw?.customer ??
                   '—'
                 ),
+
                 address: String(
                   raw?.siteAddress ??
                   raw?.site?.address ??
                   raw?.address ??
                   '—'
                 ),
-                contact: String(raw?.contactName ?? '—'),
-                phone: String(raw?.contactPhone ?? '—'),
-                description: String(
-                  raw?.description ?? 'Assigned field task.'
+
+                contact: String(
+                  raw?.contactName ?? '—'
                 ),
-                date: String(raw?.date ?? 'Today'),
-                time: String(raw?.timeSlot ?? raw?.time ?? '—'),
-                priority: String(raw?.priority ?? 'Normal'),
+
+                phone: String(
+                  raw?.contactPhone ?? '—'
+                ),
+
+                description: String(
+                  raw?.description ??
+                  'Assigned field task.'
+                ),
+
+                date: String(
+                  raw?.date ?? 'Today'
+                ),
+
+                time: String(
+                  raw?.timeSlot ??
+                  raw?.time ??
+                  '—'
+                ),
+
+                priority: String(
+                  raw?.priority ?? 'Normal'
+                ),
+
                 status: normalizedStatus,
+
                 failureReason:
-                  raw?.failureReason ?? previousFailureReasons.get(id)
+                  raw?.failureReason ??
+                  previousFailureReasons.get(id)
               };
             }
           );
@@ -313,11 +402,14 @@ export class FieldApp implements OnInit, OnDestroy {
 
           if (this.selectedJob) {
             this.selectedJob =
-              this.jobs.find(j => j.id === this.selectedJob?.id) ??
-              this.selectedJob;
+              this.jobs.find(
+                j => j.id === this.selectedJob?.id
+              ) ?? this.selectedJob;
           }
 
-          this.state = this.jobs.length > 0 ? 'ready' : 'empty';
+          this.state =
+            this.jobs.length > 0 ? 'ready' : 'empty';
+
           this.loadError = '';
           this.isLoadingJobs = false;
 
@@ -330,6 +422,7 @@ export class FieldApp implements OnInit, OnDestroy {
           if (!silent && this.jobs.length === 0) {
             this.jobs = [];
             this.state = 'error';
+
             this.loadError =
               'Unable to load assigned jobs from backend.';
           }
@@ -348,6 +441,7 @@ export class FieldApp implements OnInit, OnDestroy {
         Array.isArray(pending) ? pending.length : 0;
 
       this.cdr.detectChanges();
+
     } catch {
       this.pendingQueueCount = 0;
     }
@@ -360,9 +454,16 @@ export class FieldApp implements OnInit, OnDestroy {
 
     try {
       await this.offlineSync.syncPendingReports();
+
       await this.refreshQueueCount();
 
-      this.showSuccess('Offline queue sync completed.');
+      this.loadAssignedJobs(true);
+      this.loadCompletedTodayCount();
+
+      this.showSuccess(
+        'Offline queue sync completed.'
+      );
+
     } finally {
       this.isSyncingQueue = false;
       this.cdr.detectChanges();
@@ -414,10 +515,12 @@ export class FieldApp implements OnInit, OnDestroy {
               this.cdr.markForCheck();
             },
 
-            error: () => this.showError('Location not sent.')
+            error: () =>
+              this.showError('Location not sent.')
           }),
 
-      () => this.showError('Allow location access.')
+      () =>
+        this.showError('Allow location access.')
     );
   }
 
@@ -477,7 +580,9 @@ export class FieldApp implements OnInit, OnDestroy {
     }
 
     if (job.status !== 'Assigned') {
-      this.showError('This job cannot be started.');
+      this.showError(
+        'This job cannot be started.'
+      );
       return;
     }
 
@@ -485,7 +590,10 @@ export class FieldApp implements OnInit, OnDestroy {
       return;
     }
 
-    this.showSuccess('Job started successfully.');
+    this.showSuccess(
+      'Job started successfully.'
+    );
+
     this.closeJobDetails();
   }
 
@@ -525,6 +633,7 @@ export class FieldApp implements OnInit, OnDestroy {
       !this.selectedJob ||
       this.selectedJob.status !== 'Started'
     ) {
+      this.showError('Please select a started job first.');
       return;
     }
 
@@ -550,7 +659,10 @@ export class FieldApp implements OnInit, OnDestroy {
     this.selectedJob.failureReason = reason;
 
     this.closeFailureModal();
-    this.showSuccess('Job marked as failed.');
+
+    this.showSuccess(
+      'Job marked as failed.'
+    );
   }
 
   openReport(job: FieldJob): void {
@@ -568,11 +680,16 @@ export class FieldApp implements OnInit, OnDestroy {
     this.showReportModal = true;
     this.clearMessages();
 
-    setTimeout(() => this.prepareSignatureCanvas(), 100);
+    setTimeout(
+      () => this.prepareSignatureCanvas(),
+      100
+    );
   }
 
   closeReportModal(): void {
     this.showReportModal = false;
+    this.showJobDetails = false;
+
     this.selectedJob = null;
     this.reportNotes = '';
     this.selectedPhotos = [];
@@ -584,6 +701,8 @@ export class FieldApp implements OnInit, OnDestroy {
       photos: '',
       signature: ''
     };
+
+    this.cdr.detectChanges();
   }
 
   onPhotosSelected(event: Event): void {
@@ -614,7 +733,9 @@ export class FieldApp implements OnInit, OnDestroy {
   prepareSignatureCanvas(): void {
     if (!this.signatureCanvas) return;
 
-    const canvas = this.signatureCanvas.nativeElement;
+    const canvas =
+      this.signatureCanvas.nativeElement;
+
     const context = canvas.getContext('2d');
 
     if (!context) return;
@@ -635,10 +756,13 @@ export class FieldApp implements OnInit, OnDestroy {
   startDrawing(event: PointerEvent): void {
     if (!this.signatureCanvas) return;
 
-    const canvas = this.signatureCanvas.nativeElement;
+    const canvas =
+      this.signatureCanvas.nativeElement;
+
     const rect = canvas.getBoundingClientRect();
 
     this.isDrawing = true;
+
     this.lastX = event.clientX - rect.left;
     this.lastY = event.clientY - rect.top;
 
@@ -646,16 +770,22 @@ export class FieldApp implements OnInit, OnDestroy {
   }
 
   drawSignature(event: PointerEvent): void {
-    if (!this.isDrawing || !this.signatureCanvas) {
+    if (
+      !this.isDrawing ||
+      !this.signatureCanvas
+    ) {
       return;
     }
 
-    const canvas = this.signatureCanvas.nativeElement;
+    const canvas =
+      this.signatureCanvas.nativeElement;
+
     const context = canvas.getContext('2d');
 
     if (!context) return;
 
     const rect = canvas.getBoundingClientRect();
+
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
 
@@ -678,7 +808,9 @@ export class FieldApp implements OnInit, OnDestroy {
   clearSignature(): void {
     if (!this.signatureCanvas) return;
 
-    const canvas = this.signatureCanvas.nativeElement;
+    const canvas =
+      this.signatureCanvas.nativeElement;
+
     const context = canvas.getContext('2d');
 
     if (!context) return;
@@ -716,13 +848,17 @@ export class FieldApp implements OnInit, OnDestroy {
       return Number.isFinite(id) && id > 0
         ? id
         : 1;
+
     } catch {
       return 1;
     }
   }
 
   private getSignatureDataUrl(): string {
-    if (!this.signatureCanvas || !this.signatureDrawn) {
+    if (
+      !this.signatureCanvas ||
+      !this.signatureDrawn
+    ) {
       return '';
     }
 
@@ -732,22 +868,33 @@ export class FieldApp implements OnInit, OnDestroy {
   }
 
   private toDataUrl(file: File): Promise<string> {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       const reader = new FileReader();
 
       reader.onload = () =>
         resolve((reader.result as string) || '');
+
+      reader.onerror = () =>
+        reject(new Error('Could not read selected photo.'));
 
       reader.readAsDataURL(file);
     });
   }
 
   async submitReport(): Promise<void> {
-    if (
-      !this.selectedJob ||
-      this.selectedJob.status !== 'Started' ||
-      this.isSubmittingReport
-    ) {
+
+    if (this.isSubmittingReport) {
+      this.showError('Report is already being submitted. Please wait.');
+      return;
+    }
+
+    if (!this.selectedJob) {
+      this.showError('No job selected. Please open the job again.');
+      return;
+    }
+
+    if (this.selectedJob.status !== 'Started') {
+      this.showError('Only a started job can be completed.');
       return;
     }
 
@@ -770,29 +917,35 @@ export class FieldApp implements OnInit, OnDestroy {
       this.reportErrors.photos ||
       this.reportErrors.signature
     ) {
+      this.showError(
+        'Please complete all required fields: notes, photo and customer signature.'
+      );
+      this.cdr.detectChanges();
       return;
     }
 
     const job = this.selectedJob;
 
-    const photoUrl = this.selectedPhotos[0]
-      ? await this.toDataUrl(this.selectedPhotos[0])
-      : '';
-
-    const payload: ReportPayload = {
-      jobId: this.parseNumericJobId(job.id),
-      submittedBy: this.resolveSubmittedBy(),
-      notes: this.reportNotes.trim(),
-      photoUrl,
-      signatureUrl: this.getSignatureDataUrl()
-    };
-
-    const requestId =
-      this.requestIdService.generateRequestId();
-
     this.isSubmittingReport = true;
+    this.clearMessages();
+    this.cdr.detectChanges();
 
     try {
+      const photoUrl = await this.toDataUrl(
+        this.selectedPhotos[0]
+      );
+
+      const payload: ReportPayload = {
+        jobId: this.parseNumericJobId(job.id),
+        submittedBy: this.resolveSubmittedBy(),
+        notes: this.reportNotes.trim(),
+        photoUrl,
+        signatureUrl: this.getSignatureDataUrl()
+      };
+
+      const requestId =
+        this.requestIdService.generateRequestId();
+
       if (!navigator.onLine) {
         await this.offlineQueue.saveRequest({
           requestId,
@@ -802,12 +955,10 @@ export class FieldApp implements OnInit, OnDestroy {
 
         await this.refreshQueueCount();
 
-        job.status = 'Completed';
-
         this.closeReportModal();
 
         this.showSuccess(
-          'Offline: report queued locally and will sync on reconnect.'
+          'Offline: report queued locally. Job will remain Started until synchronization.'
         );
 
         return;
@@ -817,7 +968,10 @@ export class FieldApp implements OnInit, OnDestroy {
         this.reportApi.submitReport(payload, requestId)
       );
 
-      if (!(await this.saveStatus(job, 'Completed'))) {
+      const updated =
+        await this.saveStatus(job, 'Completed');
+
+      if (!updated) {
         return;
       }
 
@@ -827,22 +981,58 @@ export class FieldApp implements OnInit, OnDestroy {
         'Job completed and report submitted successfully.'
       );
 
-    } catch {
-      await this.offlineQueue.saveRequest({
-        requestId,
-        payload,
-        createdAt: Date.now()
-      });
+      this.cdr.detectChanges();
 
-      await this.refreshQueueCount();
+    } catch (error: any) {
+      console.error('REPORT SUBMISSION ERROR:', error);
 
-      job.status = 'Completed';
+      const statusCode = error?.status;
 
-      this.closeReportModal();
+      if (
+        statusCode === 0 ||
+        !navigator.onLine
+      ) {
+        try {
+          const payload: ReportPayload = {
+            jobId: this.parseNumericJobId(job.id),
+            submittedBy: this.resolveSubmittedBy(),
+            notes: this.reportNotes.trim(),
+            photoUrl: this.selectedPhotos[0]
+              ? await this.toDataUrl(this.selectedPhotos[0])
+              : '',
+            signatureUrl: this.getSignatureDataUrl()
+          };
 
-      this.showSuccess(
-        'Server unreachable: report queued in IndexedDB for retry.'
-      );
+          await this.offlineQueue.saveRequest({
+            requestId:
+              this.requestIdService.generateRequestId(),
+            payload,
+            createdAt: Date.now()
+          });
+
+          await this.refreshQueueCount();
+
+          this.closeReportModal();
+
+          this.showSuccess(
+            'Server unreachable: report queued for retry. Job is not marked Completed yet.'
+          );
+
+        } catch (queueError) {
+          console.error('OFFLINE QUEUE ERROR:', queueError);
+
+          this.showError(
+            'Could not save report offline. Please try again.'
+          );
+        }
+
+      } else {
+        this.showError(
+          error?.error?.message ||
+          error?.error ||
+          'Report submission failed. Job status was not changed.'
+        );
+      }
 
     } finally {
       this.isSubmittingReport = false;
@@ -857,6 +1047,7 @@ export class FieldApp implements OnInit, OnDestroy {
       await firstValueFrom(
         this.apiService.setDuty(next)
       );
+
     } catch {
       this.showError(
         'Could not change duty status.'
@@ -874,6 +1065,7 @@ export class FieldApp implements OnInit, OnDestroy {
       this.showSuccess(
         'You are now on duty. Location updates active.'
       );
+
     } else {
       this.stopLocationPing();
 

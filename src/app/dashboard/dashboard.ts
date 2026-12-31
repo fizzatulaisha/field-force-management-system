@@ -84,10 +84,11 @@ export class Dashboard implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef
   ) {}
 
-  get completedCount(): number {
-    return this.jobs.filter(job => job.status === 'Completed').length;
-  }
-
+ get completedCount(): number {
+  return this.jobs.filter(
+    job => String(job.status).trim().toUpperCase() === 'COMPLETED'
+  ).length;
+}
   get inProgressCount(): number {
     return this.jobs.filter(job => job.status === 'Started').length;
   }

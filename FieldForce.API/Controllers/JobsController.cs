@@ -86,4 +86,49 @@ if (priority is null ||
 
         return StatusCode(StatusCodes.Status201Created, new { jobId });
     }
+    [HttpPut("{id:int}")]
+public async Task<IActionResult> Update(
+    int id,
+    CreateJobRequest request)
+{
+    if (id <= 0)
+        return BadRequest(new { message = "Invalid job ID." });
+
+    if (request.ScheduledEnd <= request.ScheduledStart)
+    {
+        return BadRequest(new
+        {
+            message = "Scheduled end must be after start."
+        });
+    }
+
+    var priority = request.Priority?.ToUpperInvariant();
+
+    if (priority is null ||
+        !new[] { "LOW", "MEDIUM", "HIGH", "URGENT" }.Contains(priority))
+    {
+        return BadRequest(new { message = "Invalid priority." });
+    }
+
+    request.Priority = priority;
+
+    if (!await SiteExists(request.SiteId))
+        return BadRequest(new { message = "Active site not found." });
+
+    if (request.AssignedTo.HasValue &&
+        !await FieldStaffExists(request.AssignedTo.Value))
+    {
+        return BadRequest(new
+        {
+            message = "Active field staff user not found."
+        });
+    }
+
+    var updated = await repo.UpdateAsync(id, request);
+
+    if (!updated)
+        return NotFound(new { message = "Job not found." });
+
+    return Ok(new { message = "Job updated successfully." });
+}
 }

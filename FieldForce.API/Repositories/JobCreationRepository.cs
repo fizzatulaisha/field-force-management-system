@@ -64,4 +64,45 @@ public class JobCreationRepository
                 request.Priority
             });
     }
+    public async Task<bool> UpdateAsync(
+    int jobId,
+    CreateJobRequest request)
+{
+    using var connection = _connectionFactory.CreateConnection();
+
+    var exists = await connection.ExecuteScalarAsync<int>(
+        "SELECT COUNT(*) FROM jobs WHERE job_id = @JobId",
+        new { JobId = jobId });
+
+    if (exists == 0)
+        return false;
+
+    const string sql = """
+        UPDATE jobs
+        SET
+            site_id = @SiteId,
+            title = @Title,
+            description = @Description,
+            assigned_to = @AssignedTo,
+            scheduled_start = @ScheduledStart,
+            scheduled_end = @ScheduledEnd,
+            priority = @Priority,
+            updated_at = UTC_TIMESTAMP()
+        WHERE job_id = @JobId;
+        """;
+
+    await connection.ExecuteAsync(sql, new
+    {
+        JobId = jobId,
+        request.SiteId,
+        request.Title,
+        request.Description,
+        request.AssignedTo,
+        request.ScheduledStart,
+        request.ScheduledEnd,
+        request.Priority
+    });
+
+    return true;
+}
 }

@@ -58,4 +58,14 @@ public class JobQueryController : ControllerBase
 
         return Ok(jobs);
     }
+    [HttpGet("staff/{staffId}/completed-today")]
+public async Task<IActionResult> GetCompletedTodayCount(int staffId)
+{
+    if (staffId <= 0)
+        return BadRequest("Invalid staff ID.");
+
+    var count = await _jobRepository.GetCompletedTodayCountAsync(staffId);
+
+    return Ok(new { count });
+}
 }

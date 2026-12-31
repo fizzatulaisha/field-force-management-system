@@ -117,7 +117,7 @@
 
         <div>
           <span>Completed</span>
-          <strong>{{ completedCount }}</strong>
+          <strong>{{ completedTodayCount }}</strong>
         </div>
 
       </div>
@@ -588,13 +588,12 @@
           Cancel
         </button>
 
-        <button
-          type="button"
-          class="complete-btn"
-          (click)="submitReport()">
-          Submit Report & Complete
-        </button>
-
+      <button
+  type="button"
+  class="complete-btn"
+  (click)="submitReport()">
+  Submit Report & Complete
+</button>
       </div>
 
     </div>

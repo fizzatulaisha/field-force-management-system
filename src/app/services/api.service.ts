@@ -132,6 +132,12 @@ export class ApiService {
     );
   }
 
+getCompletedTodayCount(staffId: number | string): Observable<any> {
+  return this.http.get<any>(
+    `${this.baseUrl}/jobs/staff/${staffId}/completed-today`
+  );
+}
+
   getPlannerJobs(startDate: string, endDate: string): Observable<unknown> {
     let effectiveEndDate = endDate;
 
@@ -170,6 +176,15 @@ export class ApiService {
 
   createJob(payload: Record<string, unknown>): Observable<unknown> {
     return this.http.post(`${this.baseUrl}/jobs`, payload);
+  }
+    updateJob(
+    jobId: number,
+    payload: Record<string, unknown>
+  ): Observable<unknown> {
+    return this.http.put(
+      `${this.baseUrl}/jobs/${jobId}`,
+      payload
+    );
   }
 
   getCustomers(): Observable<unknown> {

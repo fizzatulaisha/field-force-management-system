@@ -20,4 +20,14 @@ public class JobScheduleItem
     public string Priority { get; set; } = string.Empty;
 
     public string Status { get; set; } = string.Empty;
+
+    public string? CustomerName { get; set; }
+
+    public string? SiteAddress { get; set; }
+
+    public string? ContactName { get; set; }
+
+    public string? ContactPhone { get; set; }
+
+    public string? TimeSlot { get; set; }
 }

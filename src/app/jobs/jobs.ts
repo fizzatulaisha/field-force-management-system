@@ -578,10 +578,17 @@ export class Jobs implements OnInit {
   }
 
   openEditModal(job: Job): void {
-    this.editingJobId = job.id;
+    
+    const actualId = Number(job.rawId ?? job.id.replace(/\D+/g, ''));
+
+    if (!Number.isInteger(actualId) || actualId <= 0) {
+      this.actionMessage = 'Cannot edit job: invalid job ID.';
+      return;
+    }
+
+    this.editingJobId = String(actualId);
     this.newJob = { ...job };
-    this.actionMessage =
-      'Editing is not connected to a backend update endpoint yet.';
+    this.actionMessage = '';
     this.showJobModal = true;
   }
 
@@ -597,12 +604,6 @@ export class Jobs implements OnInit {
 
     if (!title) {
       this.actionMessage = 'Please enter a job title.';
-      return;
-    }
-
-    if (this.editingJobId) {
-      this.actionMessage =
-        'Job editing is not supported by the current backend endpoint.';
       return;
     }
 
@@ -747,7 +748,6 @@ export class Jobs implements OnInit {
           .toUpperCase()
       ] ?? 'MEDIUM';
 
-    // Only send properties expected by the CreateJobRequest model.
     const payload = {
       title,
       siteId,
@@ -759,16 +759,27 @@ export class Jobs implements OnInit {
       priority
     };
 
+    const isEditing = !!this.editingJobId;
+
+    const request = isEditing
+      ? this.apiService.updateJob(
+          Number(this.editingJobId),
+          payload
+        )
+      : this.apiService.createJob(payload);
+
     this.isSaving = true;
     this.actionMessage = '';
 
-    this.apiService.createJob(payload).subscribe({
+    request.subscribe({
       next: () => {
         this.ngZone.run(() => {
           this.isSaving = false;
           this.closeJobModal();
 
-          this.actionMessage = `Created job "${title}".`;
+          this.actionMessage = isEditing
+            ? `Updated job "${title}" successfully.`
+            : `Created job "${title}".`;
 
           this.loadJobs();
           this.cdr.detectChanges();
@@ -785,8 +796,10 @@ export class Jobs implements OnInit {
               : err.status === 401
                 ? 'Your session has expired. Please log in again.'
                 : err.status === 403
-                  ? 'You are not authorized to create jobs.'
-                  : `Failed to create job. Error: ${err.status}`;
+                  ? 'You are not authorized to modify jobs.'
+                  : err.status === 404
+                    ? 'Job not found. It may have been deleted.'
+                    : `Failed to ${isEditing ? 'update' : 'create'} job. Error: ${err.status}`;
 
           this.cdr.detectChanges();
         });

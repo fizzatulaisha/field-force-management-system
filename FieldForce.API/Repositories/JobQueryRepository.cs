@@ -14,54 +14,53 @@ public class JobQueryRepository
         _connectionFactory = connectionFactory;
     }
 
-    // Get all jobs for Admin
+    private const string JobSelectSql = """
+        SELECT
+            j.job_id AS JobId,
+            j.site_id AS SiteId,
+            j.title AS Title,
+            j.description AS Description,
+            j.assigned_to AS AssignedTo,
+            j.scheduled_start AS ScheduledStart,
+            j.scheduled_end AS ScheduledEnd,
+            j.priority AS Priority,
+            j.status AS Status,
+            c.name AS CustomerName,
+            s.address AS SiteAddress,
+            c.name AS ContactName,
+            c.phone AS ContactPhone,
+            CONCAT(
+                DATE_FORMAT(j.scheduled_start, '%h:%i %p'),
+                ' - ',
+                DATE_FORMAT(j.scheduled_end, '%h:%i %p')
+            ) AS TimeSlot
+        FROM jobs j
+        LEFT JOIN sites s ON j.site_id = s.site_id
+        LEFT JOIN customers c ON s.customer_id = c.customer_id
+        """;
+
     public async Task<IEnumerable<JobScheduleItem>> GetAllJobsAsync()
     {
-        const string sql = """
-            SELECT
-                job_id AS JobId,
-                site_id AS SiteId,
-                title AS Title,
-                description AS Description,
-                assigned_to AS AssignedTo,
-                scheduled_start AS ScheduledStart,
-                scheduled_end AS ScheduledEnd,
-                priority AS Priority,
-                status AS Status
-            FROM jobs
-            ORDER BY scheduled_start ASC;
+        var sql = JobSelectSql + "\n" + """
+            ORDER BY j.scheduled_start ASC;
             """;
 
-        await using var connection =
-            _connectionFactory.CreateConnection();
+        await using var connection = _connectionFactory.CreateConnection();
 
         return await connection.QueryAsync<JobScheduleItem>(sql);
     }
 
-    // Get jobs assigned to a staff member on a specific date
     public async Task<IEnumerable<JobScheduleItem>>
         GetStaffJobsByDateAsync(int staffId, DateTime date)
     {
-        const string sql = """
-            SELECT
-                job_id AS JobId,
-                site_id AS SiteId,
-                title AS Title,
-                description AS Description,
-                assigned_to AS AssignedTo,
-                scheduled_start AS ScheduledStart,
-                scheduled_end AS ScheduledEnd,
-                priority AS Priority,
-                status AS Status
-            FROM jobs
-            WHERE assigned_to = @StaffId
-              AND scheduled_start >= @StartDate
-              AND scheduled_start < @EndDate
-            ORDER BY scheduled_start ASC;
+        var sql = JobSelectSql + "\n" + """
+            WHERE j.assigned_to = @StaffId
+              AND j.scheduled_start >= @StartDate
+              AND j.scheduled_start < @EndDate
+            ORDER BY j.scheduled_start ASC;
             """;
 
-        await using var connection =
-            _connectionFactory.CreateConnection();
+        await using var connection = _connectionFactory.CreateConnection();
 
         return await connection.QueryAsync<JobScheduleItem>(
             sql,
@@ -72,34 +71,35 @@ public class JobQueryRepository
                 EndDate = date.Date.AddDays(1)
             });
     }
+    public async Task<int> GetCompletedTodayCountAsync(int staffId)
+{
+    const string sql = """
+        SELECT COUNT(*)
+        FROM jobs
+        WHERE assigned_to = @StaffId
+          AND status = 'COMPLETED'
+          AND DATE(updated_at) = CURDATE();
+        """;
 
-    // Get jobs for planner using date range and optional status
+    await using var connection = _connectionFactory.CreateConnection();
+
+    return await connection.ExecuteScalarAsync<int>(
+        sql,
+        new { StaffId = staffId }
+    );
+}
+
     public async Task<IEnumerable<JobScheduleItem>>
-        GetPlannerJobsAsync(
-            DateTime startDate,
-            DateTime endDate,
-            string? status)
+        GetPlannerJobsAsync(DateTime startDate, DateTime endDate, string? status)
     {
-        const string sql = """
-            SELECT
-                job_id AS JobId,
-                site_id AS SiteId,
-                title AS Title,
-                description AS Description,
-                assigned_to AS AssignedTo,
-                scheduled_start AS ScheduledStart,
-                scheduled_end AS ScheduledEnd,
-                priority AS Priority,
-                status AS Status
-            FROM jobs
-            WHERE scheduled_start >= @StartDate
-              AND scheduled_start < @EndDate
-              AND (@Status IS NULL OR status = @Status)
-            ORDER BY scheduled_start ASC;
+        var sql = JobSelectSql + "\n" + """
+            WHERE j.scheduled_start >= @StartDate
+              AND j.scheduled_start < @EndDate
+              AND (@Status IS NULL OR j.status = @Status)
+            ORDER BY j.scheduled_start ASC;
             """;
 
-        await using var connection =
-            _connectionFactory.CreateConnection();
+        await using var connection = _connectionFactory.CreateConnection();
 
         return await connection.QueryAsync<JobScheduleItem>(
             sql,
