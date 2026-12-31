@@ -1,10 +1,12 @@
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using FieldForceManagement.Repositories;
 
 namespace FieldForceManagement.Controllers;
 
 [ApiController]
+[Authorize(Roles = "ADMIN,PLANNER")]
 [Route("api/jobs")]
 public class JobAssignmentController : ControllerBase
 {
