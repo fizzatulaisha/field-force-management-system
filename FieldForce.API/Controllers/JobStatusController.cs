@@ -26,17 +26,17 @@ public class JobStatusController : ControllerBase
     {
         if (jobId <= 0)
         {
-            return BadRequest("Invalid job ID.");
+            return BadRequest(new { message = "Invalid job ID." });
         }
 
         if (request.ChangedBy <= 0)
         {
-            return BadRequest("Invalid user ID.");
+            return BadRequest(new { message = "Invalid user ID." });
         }
 
         if (string.IsNullOrWhiteSpace(request.NewStatus))
         {
-            return BadRequest("New status is required.");
+            return BadRequest(new { message = "New status is required." });
         }
 
         var result = await _historyRepository.ChangeStatusAsync(
@@ -50,13 +50,13 @@ public class JobStatusController : ControllerBase
         {
             if (result.Message == "Job not found.")
             {
-                return NotFound(result.Message);
+                return NotFound(new { message = result.Message });
             }
 
-            return Conflict(result.Message);
+            return Conflict(new { message = result.Message });
         }
 
-        return Ok(result.Message);
+        return Ok(new { message = result.Message });
     }
 
     // Get job status history
