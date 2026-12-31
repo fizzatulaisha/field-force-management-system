@@ -1,4 +1,3 @@
-
 using Dapper;
 using FieldForceManagement.Data;
 
@@ -13,15 +12,11 @@ public class JobAssignmentRepository
         _connectionFactory = connectionFactory;
     }
 
-    public async Task<bool> AssignJobAsync(
-        int jobId,
-        int staffId,
-        int changedBy)
+    public async Task<bool> AssignJobAsync(int jobId, int staffId, int changedBy)
     {
-        using var db = _connectionFactory.CreateConnection();
-        db.Open();
-
-        using var transaction = db.BeginTransaction();
+        await using var db = _connectionFactory.CreateConnection();
+        await db.OpenAsync();
+        await using var transaction = await db.BeginTransactionAsync();
 
         try
         {
@@ -34,14 +29,11 @@ public class JobAssignmentRepository
                 """;
 
             var staffExists = await db.ExecuteScalarAsync<int>(
-                staffSql,
-                new { StaffId = staffId },
-                transaction
-            );
+                staffSql, new { StaffId = staffId }, transaction);
 
             if (staffExists == 0)
             {
-                transaction.Rollback();
+                await transaction.RollbackAsync();
                 return false;
             }
 
@@ -53,14 +45,13 @@ public class JobAssignmentRepository
                 """;
 
             var oldStatus = await db.ExecuteScalarAsync<string?>(
-                jobSql,
-                new { JobId = jobId },
-                transaction
-            );
+                jobSql, new { JobId = jobId }, transaction);
 
-            if (oldStatus == null)
+            // Jobs may be assigned or reassigned only before work starts.
+            if (oldStatus is null ||
+                (oldStatus != "CREATED" && oldStatus != "ASSIGNED"))
             {
-                transaction.Rollback();
+                await transaction.RollbackAsync();
                 return false;
             }
 
@@ -73,47 +64,33 @@ public class JobAssignmentRepository
                 """;
 
             await db.ExecuteAsync(
-                updateSql,
-                new { StaffId = staffId, JobId = jobId },
-                transaction
-            );
+                updateSql, new { StaffId = staffId, JobId = jobId }, transaction);
 
             const string historySql = """
                 INSERT INTO job_status_history
                 (
-                    job_id,
-                    old_status,
-                    new_status,
-                    changed_by,
-                    change_reason
+                    job_id, old_status, new_status, changed_by, change_reason
                 )
                 VALUES
                 (
-                    @JobId,
-                    @OldStatus,
-                    'ASSIGNED',
-                    @ChangedBy,
+                    @JobId, @OldStatus, 'ASSIGNED', @ChangedBy,
                     'Job assigned or reassigned'
                 );
                 """;
 
-            await db.ExecuteAsync(
-                historySql,
-                new
-                {
-                    JobId = jobId,
-                    OldStatus = oldStatus,
-                    ChangedBy = changedBy
-                },
-                transaction
-            );
+            await db.ExecuteAsync(historySql, new
+            {
+                JobId = jobId,
+                OldStatus = oldStatus,
+                ChangedBy = changedBy
+            }, transaction);
 
-            transaction.Commit();
+            await transaction.CommitAsync();
             return true;
         }
         catch
         {
-            transaction.Rollback();
+            await transaction.RollbackAsync();
             throw;
         }
     }
