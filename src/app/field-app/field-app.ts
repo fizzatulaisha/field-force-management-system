@@ -964,9 +964,15 @@ export class FieldApp implements OnInit, OnDestroy {
         return;
       }
 
-      await firstValueFrom(
-        this.reportApi.submitReport(payload, requestId)
+      const existingReports = await firstValueFrom(
+        this.reportApi.getReports(payload.jobId)
       );
+
+      if (!existingReports || existingReports.length === 0) {
+        await firstValueFrom(
+          this.reportApi.submitReport(payload, requestId)
+        );
+      }
 
       const updated =
         await this.saveStatus(job, 'Completed');
