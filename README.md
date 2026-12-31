@@ -1,20 +1,19 @@
 # Field Force Management System
 
-A full-stack **Field Force Management System** designed to help organizations manage field operations, assign jobs, coordinate teams, and monitor work activities through a centralized web application.
+A full-stack **Field Force Management System** for managing customers, sites, jobs, field teams, reports, and field activity from a centralized web application.
 
-The system uses **Angular** for the frontend and **ASP.NET Core Web API** for backend services, with **MySQL** as the database.
+The integrated application uses **Angular** for the frontend, **ASP.NET Core Web API** for backend services, and **MySQL** with **Dapper** for data access.
 
 ## Key Features
 
-- **Authentication & Authorization** — Secure login using JWT authentication and role-based access.
-- **Dashboard** — Centralized view of field operations and relevant activity information.
-- **Customer Management** — Manage customer records and information.
-- **Site Management** — Create and manage customer sites.
-- **Job Management** — Create, assign, schedule, update, and track jobs.
-- **Field Operations** — Support field staff workflows and job-related activities.
-- **Reports** — Submit and manage field reports, including offline report queueing.
-- **Location Tracking** — Support location updates for field operations.
-- **API Documentation** — Explore backend endpoints through Swagger.
+- **Authentication and authorization:** JWT-based login and role-aware access for Admin, Planner, and Field Staff.
+- **Dashboard:** Operational overview and role-relevant information.
+- **Customer and site management:** Maintain customers and their work locations.
+- **Job management:** Create, schedule, assign, and track jobs.
+- **Field operations:** Support staff workflows, duty status, and location updates.
+- **Reports:** Submit job reports with an idempotency key and support offline report queueing.
+- **Offline support:** Queue eligible work locally using IndexedDB and synchronize when connectivity returns.
+- **API documentation:** Explore endpoints through Swagger in the Development environment.
 
 ## Technology Stack
 
@@ -23,122 +22,113 @@ The system uses **Angular** for the frontend and **ASP.NET Core Web API** for ba
 | Frontend | Angular, TypeScript, HTML, CSS |
 | Backend | ASP.NET Core Web API, C# |
 | Database | MySQL |
-| Data Access | Dapper |
+| Data access | Dapper, MySqlConnector |
 | Authentication | JWT |
-| API Documentation | Swagger |
-| Offline Support | IndexedDB |
+| API documentation | Swagger / Swashbuckle |
+| Offline support | IndexedDB |
 
 ## Project Structure
 
-    Field-Force-Management-System/
-    │
-    ├── FieldForce.API/
-    │   ├── Controllers/
-    │   ├── Models/
-    │   ├── Repositories/
-    │   ├── Services/
-    │   └── appsettings.json
-    │
-    ├── backend/
-    │   └── FieldForceManagement/
-    │
-    ├── database/
-    │   └── field_force_schema.sql
-    │
-    ├── src/
-    │   └── app/
-    │       ├── dashboard/
-    │       ├── jobs/
-    │       ├── field-app/
-    │       └── services/
-    │
-    ├── public/
-    ├── RUNNING_THE_PROJECT.md
-    ├── package.json
-    └── README.md
+```text
+Field-Force-Management-System/
+├── FieldForce.API/       # Integrated ASP.NET Core API
+├── database/
+│   ├── field_force_schema.sql
+│   └── migrations/
+├── public/
+├── src/                  # Angular application
+├── package.json
+├── RUNNING_THE_PROJECT.md
+└── README.md
+```
+
+The Angular application connects to **FieldForce.API**. There is no separate standalone backend project in the current submission.
+
+## Prerequisites
+
+- Node.js and npm
+- .NET 10 SDK
+- MySQL Server (MySQL Workbench is recommended)
+- Git
 
 ## Getting Started
 
-### Prerequisites
+### 1. Clone the repository
 
-Install the following before running the project:
+```bash
+git clone https://github.com/fizzatulaisha/field-force-management-system.git
+cd field-force-management-system
+```
 
-- Node.js and npm
-- Angular CLI
-- .NET SDK
-- MySQL Server
-- MySQL Workbench (recommended)
+### 2. Create the database
 
-### 1. Clone the Repository
-
-    git clone https://github.com/fizzatulaisha/field-force-management-system.git
-    cd field-force-management-system
-
-### 2. Configure the Database
+For a new database:
 
 1. Start MySQL Server.
-2. Open `database/field_force_schema.sql` in MySQL Workbench.
-3. Execute the schema only if the database and its tables do not already exist.
-4. Configure your local database connection in:
+2. Execute `database/field_force_schema.sql` in MySQL Workbench.
+3. Execute `database/migrations/001_create_api_idempotency_keys.sql` once. This creates the table used to make report submissions idempotent.
 
-    FieldForce.API/appsettings.Development.json
+For an existing database created from the older schema, execute `database/migrations/002_align_existing_database_with_api.sql` once instead. That migration adds the required columns and creates the idempotency table. Do not run migration 002 against a fresh database created from the current schema.
 
-Replace the database username and password with your local MySQL credentials.
+### 3. Configure local API settings
 
-**Important:** Keep database credentials and other secrets private. Do not commit them to GitHub.
+The API reads its database connection string and JWT settings from .NET configuration. Keep these values local; do not commit passwords or signing keys.
 
-### 3. Run the Backend
+From the repository root, set the values using .NET User Secrets:
 
-Open a terminal in the project root:
+```powershell
+cd FieldForce.API
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=field_force_db;User ID=YOUR_MYSQL_USER;Password=YOUR_MYSQL_PASSWORD;"
+dotnet user-secrets set "Jwt:Key" "REPLACE_WITH_A_RANDOM_SECRET_OF_AT_LEAST_32_BYTES"
+dotnet user-secrets set "Jwt:Issuer" "FieldForceManagement"
+dotnet user-secrets set "Jwt:Audience" "FieldForceManagement"
+```
 
-    cd FieldForce.API
-    dotnet restore
-    dotnet run --launch-profile http
+Use the same JWT issuer and audience values expected by your local configuration. Generate a private, sufficiently long signing key for local development; never publish it.
 
-The API runs at:
+### 4. Run the backend
 
-    http://localhost:5052
+From the `FieldForce.API` directory:
 
-Swagger documentation:
+```powershell
+dotnet restore
+dotnet run --launch-profile http
+```
 
-    http://localhost:5052/swagger
+The API listens at `http://localhost:5052`. Swagger is available at `http://localhost:5052/swagger` while running in the Development environment.
 
-### 4. Run the Frontend
+### 5. Run the frontend
 
-Open a second terminal in the project root:
+Open a second terminal at the repository root:
 
-    npm install
-    npm start
+```powershell
+npm install
+npm start
+```
 
-Open the application in your browser:
+Open `http://localhost:4200` in your browser.
 
-    http://localhost:4200
+## Initial Data and Application Workflow
 
-## Application Workflow
+The database does not automatically seed demo accounts. Sign in with an existing active account in the `users` table.
 
-1. Authenticate using an existing active user account.
-2. Access the dashboard according to the user's assigned role.
-3. Manage customers and sites.
-4. Create and schedule jobs using existing sites.
-5. Assign jobs to field staff.
-6. Manage field activities and submit reports.
-7. Review operational information through the application.
+A typical setup/workflow is:
 
-**Note:** The database does not automatically seed demo accounts. Use an existing active account from the `users` table.
+1. Sign in with an account that has the appropriate role.
+2. Create an active customer.
+3. Create an active site for that customer.
+4. Create and schedule a job using the active site.
+5. Assign the job to an eligible field staff member.
+6. Use the field staff workflow to update job activity and submit a report.
+7. Review operational and location information according to the account's role.
 
-## Important Setup Notes
+## Important Notes
 
-- Create at least one active customer before creating a site.
-- A valid active site is required for job creation.
 - The integrated frontend uses `FieldForce.API` on port `5052`.
-- The separate `backend/FieldForceManagement` project is not the API used by the integrated frontend.
-- Keep local configuration files, passwords, and JWT secrets out of version control.
-
-## Project Documentation
-
-For detailed local setup instructions and troubleshooting, see:
-
-`RUNNING_THE_PROJECT.md`
+- Start Angular on port `4200` so it matches the API's configured CORS origin.
+- Configure database credentials and JWT values locally with User Secrets.
+- Do not commit passwords, JWT keys, access tokens, or production connection strings.
+- For detailed setup and troubleshooting, see [RUNNING_THE_PROJECT.md](RUNNING_THE_PROJECT.md).
 
 ## License
 
