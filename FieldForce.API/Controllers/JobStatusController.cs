@@ -1,10 +1,12 @@
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using FieldForceManagement.Repositories;
 
 namespace FieldForceManagement.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/jobs")]
 public class JobStatusController : ControllerBase
 {
