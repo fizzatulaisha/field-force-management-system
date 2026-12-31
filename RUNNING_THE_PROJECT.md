@@ -1,53 +1,98 @@
-# Field Force Management System — local run guide
+# Field Force Management System — Local Run Guide
 
-**Verification note:** I corrected the source-level integration issues, but this execution environment does not have the .NET SDK and could not complete the Angular dependency install. So I cannot honestly label the application runtime-tested here. Follow the local run steps below and check the API/Angular terminal output before submitting.
+This guide describes how to set up and run the integrated application from the repository root. The Angular frontend uses **FieldForce.API** on port **5052**. There is no separate backend project to start.
 
-This archive keeps the existing Angular UI and styles. The integrated application uses **FieldForce.API** (port **5052**) as its API. Do not start `backend/FieldForceManagement` on port 5297 for this frontend: that is the separate backend-core project and does not expose the complete set of routes used by the UI.
+## 1. Prerequisites
 
-## 1. Configure MySQL
+Install:
 
-1. Start MySQL Server.
-2. For a **new** database, open `database/field_force_schema.sql` in MySQL Workbench and execute it once. Do not rerun it over an existing database.
-3. If you are keeping an **existing database created from the older schema**, execute `database/migrations/002_align_existing_database_with_api.sql` exactly once in MySQL Workbench. Do not run this migration after creating a fresh database from the updated schema.
-4. Open `FieldForce.API/appsettings.Development.json`.
-5. Replace `YOUR_MYSQL_PASSWORD` with the password for your local MySQL user. If your MySQL username is not `root`, update `User ID` too.
-5. Keep this file local. It is excluded by `.gitignore` and should not be committed.
+- Node.js and npm
+- .NET 10 SDK
+- MySQL Server
+- MySQL Workbench (recommended)
 
-The API does not create demo accounts automatically. Log in with a user already present in the `users` table. The sample account labels shown on the login page are UI examples, not seeded credentials.
+## 2. Configure MySQL
 
-## 2. Start the API
+Start MySQL Server, then choose the setup path that matches your database.
 
-Open PowerShell in the project root:
+### New database
+
+1. Open and execute `database/field_force_schema.sql` in MySQL Workbench.
+2. Execute `database/migrations/001_create_api_idempotency_keys.sql` once.
+
+The first script creates the application tables. The second creates `api_idempotency_keys`, which is required for idempotent report submission.
+
+### Existing database created from the older schema
+
+Execute `database/migrations/002_align_existing_database_with_api.sql` exactly once. It adds the columns required by the current API and creates the idempotency table.
+
+Do not run migration 002 on a fresh database created from the current schema. Do not run both migration 001 and migration 002 for the same fresh setup; migration 002 already creates the idempotency table.
+
+## 3. Configure API secrets
+
+The API reads `ConnectionStrings:DefaultConnection` and JWT settings from .NET configuration. Configure them locally with User Secrets; do not add credentials or signing keys to tracked files.
+
+Open PowerShell at the repository root:
 
 ```powershell
 cd FieldForce.API
+
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=field_force_db;User ID=YOUR_MYSQL_USER;Password=YOUR_MYSQL_PASSWORD;"
+dotnet user-secrets set "Jwt:Key" "REPLACE_WITH_A_RANDOM_SECRET_OF_AT_LEAST_32_BYTES"
+dotnet user-secrets set "Jwt:Issuer" "FieldForceManagement"
+dotnet user-secrets set "Jwt:Audience" "FieldForceManagement"
+```
+
+Replace the MySQL placeholders with your local credentials. Use a private random JWT signing key at least 32 bytes long. The issuer and audience configured here must match the values used when validating tokens.
+
+## 4. Start the API
+
+From the `FieldForce.API` directory:
+
+```powershell
 dotnet restore
 dotnet run --launch-profile http
 ```
 
-The API should listen at `http://localhost:5052`; Swagger is at `http://localhost:5052/swagger`.
+Expected local addresses:
 
-If the API stops immediately, check the terminal for a MySQL connection or JWT configuration error. The development JWT key is local-only and must not be used in production.
+- API: `http://localhost:5052`
+- Swagger: `http://localhost:5052/swagger`
 
-## 3. Start Angular
+Swagger is enabled in the Development environment.
 
-Open a **second** PowerShell window in the project root:
+If the API exits, check the terminal for a MySQL connection error or missing/invalid JWT configuration.
+
+## 5. Start Angular
+
+Open a second PowerShell window at the repository root:
 
 ```powershell
 npm install
 npm start
 ```
 
-Open `http://localhost:4200`.
+Open `http://localhost:4200`. The API CORS policy is configured for this origin.
 
-## 4. Functional notes
+## 6. Initial data and workflow
 
-- Login stores the JWT and user identity in browser storage. The client accepts both flat and nested login response shapes.
-- Site creation requires at least one active customer. Create a customer first (Admin account), then create a site.
-- Job creation requires an existing active site. Select the site in the job form; the selected database `siteId` is sent to the API.
-- Planner accounts can read customers and users to populate the site/job forms. Only Admin accounts can create/update/deactivate customers and users.
-- If login returns 401, verify the email, password, and `is_active` value in the `users` table. A 401 means the API was reached; it is not a frontend connection error.
+The database does not automatically create demo accounts. Use an existing active account in the `users` table.
 
-## 5. If a feature still fails
+A typical workflow is:
 
-Check that the API is running on port 5052 and Angular on port 4200. In the browser Developer Tools → Network, inspect the failed `/api/...` request and the response body. Do not share passwords, JWT tokens, or database connection strings publicly.
+1. Sign in with a valid account.
+2. Create an active customer.
+3. Create an active site for that customer.
+4. Create a job using an existing active site.
+5. Assign the job to an eligible field staff account.
+6. Use the field staff workflow to update job activity and submit a report.
+
+## 7. Troubleshooting
+
+- **API cannot connect to MySQL:** Check that MySQL is running and the User Secrets connection string has the correct host, database, username, and password.
+- **API exits due to JWT configuration:** Check that `Jwt:Key` is present and at least 32 bytes, and that issuer/audience values are configured.
+- **Login returns 401:** Verify the email, password, and that the user is active. The database is not seeded with demo credentials.
+- **Frontend cannot reach the API:** Confirm the API is running at `http://localhost:5052` and Angular at `http://localhost:4200`.
+- **Report submission fails due to missing idempotency storage:** Confirm that the correct database setup path above was completed and that `api_idempotency_keys` exists.
+
+When inspecting browser Developer Tools → Network, do not share passwords, JWT tokens, or database connection strings publicly.
