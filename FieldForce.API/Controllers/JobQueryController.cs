@@ -1,4 +1,4 @@
-
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using FieldForceManagement.Repositories;
@@ -24,23 +24,29 @@ public class JobQueryController : ControllerBase
         return Ok(jobs);
     }
 
-    [HttpGet("staff/{staffId}")]
-    public async Task<IActionResult> GetStaffJobs(
-        int staffId,
-        [FromQuery] DateTime date)
+    [Authorize(Roles = "FIELD_STAFF")]
+    [HttpGet("staff/{staffId:int}")]
+    public async Task<IActionResult> GetStaffJobs(int staffId, [FromQuery] DateTime date)
     {
         if (staffId <= 0)
-            return BadRequest("Invalid staff ID.");
+            return BadRequest(new { message = "Invalid staff ID." });
 
         if (date == default)
-            return BadRequest("A valid date is required.");
+            return BadRequest(new { message = "A valid date is required." });
 
-        var jobs = await _jobRepository.GetStaffJobsByDateAsync(
-            staffId, date);
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdValue, out int authenticatedUserId) ||
+            authenticatedUserId <= 0)
+            return Unauthorized(new { message = "Invalid user identity." });
 
+        if (staffId != authenticatedUserId)
+            return Forbid();
+
+        var jobs = await _jobRepository.GetStaffJobsByDateAsync(authenticatedUserId, date);
         return Ok(jobs);
     }
 
+    [Authorize(Roles = "ADMIN,PLANNER")]
     [HttpGet("planner")]
     public async Task<IActionResult> GetPlannerJobs(
         [FromQuery] DateTime startDate,
@@ -48,24 +54,31 @@ public class JobQueryController : ControllerBase
         [FromQuery] string? status)
     {
         if (startDate == default || endDate == default)
-            return BadRequest("Start date and end date are required.");
+            return BadRequest(new { message = "Start date and end date are required." });
 
         if (endDate <= startDate)
-            return BadRequest("End date must be after start date.");
+            return BadRequest(new { message = "End date must be after start date." });
 
-        var jobs = await _jobRepository.GetPlannerJobsAsync(
-            startDate, endDate, status);
-
+        var jobs = await _jobRepository.GetPlannerJobsAsync(startDate, endDate, status);
         return Ok(jobs);
     }
-    [HttpGet("staff/{staffId}/completed-today")]
-public async Task<IActionResult> GetCompletedTodayCount(int staffId)
-{
-    if (staffId <= 0)
-        return BadRequest("Invalid staff ID.");
 
-    var count = await _jobRepository.GetCompletedTodayCountAsync(staffId);
+    [Authorize(Roles = "FIELD_STAFF")]
+    [HttpGet("staff/{staffId:int}/completed-today")]
+    public async Task<IActionResult> GetCompletedTodayCount(int staffId)
+    {
+        if (staffId <= 0)
+            return BadRequest(new { message = "Invalid staff ID." });
 
-    return Ok(new { count });
-}
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdValue, out int authenticatedUserId) ||
+            authenticatedUserId <= 0)
+            return Unauthorized(new { message = "Invalid user identity." });
+
+        if (staffId != authenticatedUserId)
+            return Forbid();
+
+        var count = await _jobRepository.GetCompletedTodayCountAsync(authenticatedUserId);
+        return Ok(new { count });
+    }
 }
