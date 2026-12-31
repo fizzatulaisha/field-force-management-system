@@ -114,6 +114,7 @@ export class FieldApp implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadSessionProfile();
+    this.loadDutyState();
     this.loadAssignedJobs(false);
     this.loadCompletedTodayCount();
     void this.refreshQueueCount();
@@ -468,6 +469,23 @@ export class FieldApp implements OnInit, OnDestroy {
       this.isSyncingQueue = false;
       this.cdr.detectChanges();
     }
+  }
+
+  private loadDutyState(): void {
+    this.apiService.getDutyState().subscribe({
+      next: (state) => {
+        this.isOnDuty = Boolean(state?.onDuty);
+        if (this.isOnDuty) this.startLocationPing();
+        else this.stopLocationPing();
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        console.error('Duty state load error:', error);
+        this.isOnDuty = false;
+        this.stopLocationPing();
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   private startLocationPing(): void {
@@ -964,9 +982,15 @@ export class FieldApp implements OnInit, OnDestroy {
         return;
       }
 
-      await firstValueFrom(
-        this.reportApi.submitReport(payload, requestId)
+      const existingReports = await firstValueFrom(
+        this.reportApi.getReports(payload.jobId)
       );
+
+      if (!existingReports || existingReports.length === 0) {
+        await firstValueFrom(
+          this.reportApi.submitReport(payload, requestId)
+        );
+      }
 
       const updated =
         await this.saveStatus(job, 'Completed');

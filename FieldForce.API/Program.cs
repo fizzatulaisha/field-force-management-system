@@ -15,7 +15,6 @@ builder.Services.AddScoped<JobQueryRepository>();
 builder.Services.AddScoped<JobCreationRepository>();
 builder.Services.AddScoped<JobAssignmentRepository>();
 builder.Services.AddScoped<DashboardRepository>();
-builder.Services.AddScoped<JobAssignmentRepository>();
 builder.Services.AddScoped<LocationPingRepository>();
 builder.Services.AddScoped<JobReportRepository>();
 builder.Services.AddScoped<JobStatusService>();

@@ -1,5 +1,6 @@
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using FieldForceManagement.Models;
 using FieldForceManagement.Repositories;
 using MySqlConnector;
@@ -7,6 +8,7 @@ using MySqlConnector;
 namespace FieldForceManagement.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/reports")]
 public class JobReportController : ControllerBase
 {

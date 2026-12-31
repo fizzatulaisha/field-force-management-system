@@ -7,9 +7,10 @@ This archive keeps the existing Angular UI and styles. The integrated applicatio
 ## 1. Configure MySQL
 
 1. Start MySQL Server.
-2. Open `database/field_force_schema.sql` in MySQL Workbench and execute it **only if the `field_force_db` schema/tables do not already exist**. Do not rerun it over an existing database.
-3. Open `FieldForce.API/appsettings.Development.json`.
-4. Replace `YOUR_MYSQL_PASSWORD` with the password for your local MySQL user. If your MySQL username is not `root`, update `User ID` too.
+2. For a **new** database, open `database/field_force_schema.sql` in MySQL Workbench and execute it once. Do not rerun it over an existing database.
+3. If you are keeping an **existing database created from the older schema**, execute `database/migrations/002_align_existing_database_with_api.sql` exactly once in MySQL Workbench. Do not run this migration after creating a fresh database from the updated schema.
+4. Open `FieldForce.API/appsettings.Development.json`.
+5. Replace `YOUR_MYSQL_PASSWORD` with the password for your local MySQL user. If your MySQL username is not `root`, update `User ID` too.
 5. Keep this file local. It is excluded by `.gitignore` and should not be committed.
 
 The API does not create demo accounts automatically. Log in with a user already present in the `users` table. The sample account labels shown on the login page are UI examples, not seeded credentials.

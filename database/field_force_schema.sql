@@ -110,6 +110,7 @@ CREATE TABLE job_status_history (
         'CREATED', 'ASSIGNED', 'STARTED', 'COMPLETED', 'FAILED'
     ) NOT NULL,
     changed_by INT NOT NULL,
+    change_reason VARCHAR(500) NULL,
     changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_history_job
@@ -134,6 +135,8 @@ CREATE TABLE job_reports (
     notes TEXT,
     outcome TEXT,
     attachment_path VARCHAR(500),
+    photo_url VARCHAR(1000),
+    signature_url VARCHAR(1000),
     submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_reports_job
@@ -156,6 +159,7 @@ CREATE TABLE location_pings (
     latitude DECIMAL(10,7) NOT NULL,
     longitude DECIMAL(10,7) NOT NULL,
     recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_pings_user
         FOREIGN KEY (user_id)

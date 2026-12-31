@@ -22,6 +22,24 @@ public class LocationController : ControllerBase
         _userRepository = userRepository;
     }
 
+    // Read the authenticated field staff member's persisted duty status
+    [Authorize(Roles = "FIELD_STAFF")]
+    [HttpGet("duty")]
+    public async Task<IActionResult> GetDuty()
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!int.TryParse(userIdValue, out int userId) || userId <= 0)
+            return Unauthorized(new { message = "Invalid user identity." });
+
+        var user = await _userRepository.Get(userId);
+
+        if (user is null || !user.IsActive || user.Role != "FIELD_STAFF")
+            return Unauthorized(new { message = "Active field staff account not found." });
+
+        return Ok(new { userId, onDuty = user.IsOnDuty });
+    }
+
     // Change logged-in field staff duty status
     [Authorize(Roles = "FIELD_STAFF")]
     [HttpPut("duty")]
@@ -81,28 +99,27 @@ public class LocationController : ControllerBase
 
         if (ping.Latitude < -90 || ping.Latitude > 90)
         {
-            return BadRequest("Invalid latitude.");
+            return BadRequest(new { message = "Invalid latitude." });
         }
 
         if (ping.Longitude < -180 || ping.Longitude > 180)
         {
-            return BadRequest("Invalid longitude.");
+            return BadRequest(new { message = "Invalid longitude." });
         }
 
         if (ping.RecordedAt == default)
         {
-            return BadRequest("Recorded time is required.");
+            return BadRequest(new { message = "Recorded time is required." });
         }
 
         bool saved = await _locationRepository.AddAsync(ping);
 
         if (!saved)
         {
-            return BadRequest(
-                "Location not saved. Staff member may be off-duty or does not exist.");
+            return BadRequest(new { message = "Location not saved. Staff member may be off-duty or does not exist." });
         }
 
-        return Ok("Location submitted successfully.");
+        return Ok(new { message = "Location submitted successfully." });
     }
 
     // Get latest location of a staff member
@@ -120,8 +137,7 @@ public class LocationController : ControllerBase
 
         if (location == null)
         {
-            return NotFound(
-                "No location found for this on-duty staff member.");
+            return NotFound(new { message = "No location found for this on-duty staff member." });
         }
 
         return Ok(location);

@@ -13,6 +13,10 @@ export class ReportApiService {
   private readonly apiUrl = `${environment.apiBaseUrl}/reports`;
   constructor(private http: HttpClient) {}
 
+  getReports(jobId: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/job/${jobId}`);
+  }
+
   submitReport(
     payload: ReportPayload,
     requestId: string

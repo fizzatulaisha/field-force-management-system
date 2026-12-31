@@ -75,6 +75,12 @@ export class ApiService {
     });
   }
 
+  getDutyState(): Observable<{ userId: number; onDuty: boolean }> {
+    return this.http.get<{ userId: number; onDuty: boolean }>(
+      `${this.baseUrl}/location/duty`
+    );
+  }
+
   setDuty(onDuty: boolean): Observable<unknown> {
     return this.http.put(
       `${this.baseUrl}/location/duty`,
