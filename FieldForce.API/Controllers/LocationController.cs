@@ -99,28 +99,27 @@ public class LocationController : ControllerBase
 
         if (ping.Latitude < -90 || ping.Latitude > 90)
         {
-            return BadRequest("Invalid latitude.");
+            return BadRequest(new { message = "Invalid latitude." });
         }
 
         if (ping.Longitude < -180 || ping.Longitude > 180)
         {
-            return BadRequest("Invalid longitude.");
+            return BadRequest(new { message = "Invalid longitude." });
         }
 
         if (ping.RecordedAt == default)
         {
-            return BadRequest("Recorded time is required.");
+            return BadRequest(new { message = "Recorded time is required." });
         }
 
         bool saved = await _locationRepository.AddAsync(ping);
 
         if (!saved)
         {
-            return BadRequest(
-                "Location not saved. Staff member may be off-duty or does not exist.");
+            return BadRequest(new { message = "Location not saved. Staff member may be off-duty or does not exist." });
         }
 
-        return Ok("Location submitted successfully.");
+        return Ok(new { message = "Location submitted successfully." });
     }
 
     // Get latest location of a staff member
@@ -138,8 +137,7 @@ public class LocationController : ControllerBase
 
         if (location == null)
         {
-            return NotFound(
-                "No location found for this on-duty staff member.");
+            return NotFound(new { message = "No location found for this on-duty staff member." });
         }
 
         return Ok(location);
