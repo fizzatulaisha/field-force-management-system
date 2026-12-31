@@ -22,6 +22,24 @@ public class LocationController : ControllerBase
         _userRepository = userRepository;
     }
 
+    // Read the authenticated field staff member's persisted duty status
+    [Authorize(Roles = "FIELD_STAFF")]
+    [HttpGet("duty")]
+    public async Task<IActionResult> GetDuty()
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!int.TryParse(userIdValue, out int userId) || userId <= 0)
+            return Unauthorized(new { message = "Invalid user identity." });
+
+        var user = await _userRepository.Get(userId);
+
+        if (user is null || !user.IsActive || user.Role != "FIELD_STAFF")
+            return Unauthorized(new { message = "Active field staff account not found." });
+
+        return Ok(new { userId, onDuty = user.IsOnDuty });
+    }
+
     // Change logged-in field staff duty status
     [Authorize(Roles = "FIELD_STAFF")]
     [HttpPut("duty")]
